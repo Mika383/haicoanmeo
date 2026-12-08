@@ -1,0 +1,51 @@
+"use client";
+
+import Link from "next/link";
+import { useTranslations } from "next-intl";
+import { useActionState } from "react";
+import { Button } from "@/components/ui/button";
+import { signIn, signInWithGoogle } from "@/lib/auth/actions";
+import { AuthFeedback, AuthField, idle, SubmitAuth } from "./shared";
+
+export function LoginForm() {
+  const t = useTranslations("auth");
+  const [state, action, pending] = useActionState(signIn, idle);
+
+  return (
+    <div className="grid gap-5">
+      <form action={action} className="grid gap-4">
+        <AuthField
+          id="login-identifier"
+          name="identifier"
+          label={t("identifier")}
+          autoCapitalize="none"
+          autoComplete="username"
+          maxLength={254}
+        />
+        <AuthField
+          id="login-password"
+          name="password"
+          label={t("password")}
+          type="password"
+          autoComplete="current-password"
+          maxLength={128}
+        />
+        <AuthFeedback state={state} />
+        <SubmitAuth label={t("signIn")} pending={pending} />
+      </form>
+
+      <form action={signInWithGoogle}>
+        <Button type="submit" variant="outline" className="w-full">
+          {t("googleSignIn")}
+        </Button>
+      </form>
+
+      <Link
+        className="w-fit text-sm text-primary underline underline-offset-4"
+        href="/forgot-password"
+      >
+        {t("forgotTitle")}
+      </Link>
+    </div>
+  );
+}

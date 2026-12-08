@@ -1,0 +1,146 @@
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  importFileExtension = "ts"
+  previewFeatures     = ["partialIndexes"]
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum OwnerSlot {
+  FIRST
+  SECOND
+}
+
+enum AccountSecurityPurpose {
+  LINK_GOOGLE
+  UNLINK_GOOGLE
+}
+
+enum AuthAuditAction {
+  ACCOUNT_PROVISIONED
+  PASSWORD_CHANGED
+  PASSWORD_RESET
+  GOOGLE_LINKED
+  GOOGLE_UNLINKED
+  PROFILE_UPDATED
+  USERNAME_CHANGED
+}
+
+enum ProfileGender {
+  FEMALE
+  MALE
+  OTHER
+}
+
+model User {
+  id                 String      @id
+  name               String
+  email              String      @unique
+  emailVerified      Boolean     @default(false)
+  image              String?
+  ownerSlot          OwnerSlot   @unique
+  mustChangePassword Boolean     @default(true)
+  dateOfBirth        DateTime?   @db.Date
+  gender             ProfileGender?
+  profileVersion     Int         @default(0)
+  createdAt          DateTime    @default(now())
+  updatedAt          DateTime    @updatedAt
+  sessions           Session[]
+  accounts           Account[]
+  auditEvents        AuthAudit[]
+  loginIdentifiers   LoginIdentifier[]
+}
+
+model LoginIdentifier {
+  value         String  @id
+  userId        String
+  user          User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  isUsername    Boolean @default(false)
+  isGoogleEmail Boolean @default(false)
+
+  @@index([userId])
+  @@unique([userId], map: "LoginIdentifier_username_key", where: { isUsername: true })
+  @@unique([userId], map: "LoginIdentifier_googleEmail_key", where: { isGoogleEmail: true })
+}
+
+model Session {
+  id                 String                     @id
+  token              String                     @unique
+  userId             String
+  user               User                       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ipAddress          String?
+  userAgent          String?
+  expiresAt          DateTime
+  createdAt          DateTime                   @default(now())
+  updatedAt          DateTime                   @updatedAt
+  securityChallenges AccountSecurityChallenge[]
+
+  @@index([userId])
+}
+
+model Account {
+  id                    String    @id
+  providerId            String
+  accountId             String
+  userId                String
+  user                  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  accessToken           String?
+  refreshToken          String?
+  idToken               String?
+  accessTokenExpiresAt  DateTime?
+  refreshTokenExpiresAt DateTime?
+  scope                 String?
+  password              String?
+  createdAt             DateTime  @default(now())
+  updatedAt             DateTime  @updatedAt
+
+  @@unique([providerId, accountId])
+  @@unique([userId, providerId])
+}
+
+model Verification {
+  id         String   @id
+  identifier String
+  value      String
+  expiresAt  DateTime
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  @@index([identifier])
+}
+
+model RateLimit {
+  id          String @id
+  key         String @unique
+  count       Int
+  lastRequest BigInt
+}
+
+model AccountSecurityChallenge {
+  id        String                 @id @default(uuid())
+  sessionId String
+  session   Session                @relation(fields: [sessionId], references: [id], onDelete: Cascade)
+  purpose   AccountSecurityPurpose
+  digest    String
+  targetEmail String?
+  approval  String?
+  attempts  Int                    @default(0)
+  expiresAt DateTime
+  createdAt DateTime               @default(now())
+
+  @@unique([sessionId, purpose])
+  @@index([expiresAt])
+}
+
+model AuthAudit {
+  id          String          @id @default(uuid())
+  actorUserId String?
+  actor       User?           @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+  action      AuthAuditAction
+  createdAt   DateTime        @default(now())
+
+  @@index([actorUserId, createdAt])
+}

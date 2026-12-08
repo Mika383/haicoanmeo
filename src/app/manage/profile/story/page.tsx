@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/route-link";
 import { getTranslations } from "next-intl/server";
 import { StoryEditor } from "@/components/story/editor";
 import {

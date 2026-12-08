@@ -10,6 +10,15 @@
     "light": "Sáng",
     "dark": "Tối"
   },
+  "routeStatus": {
+    "loading": "Đang tải trang…",
+    "errorTitle": "Chưa tải được trang",
+    "errorDescription": "Bạn có thể thử tải lại trang hoặc về trang chủ.",
+    "notFoundTitle": "Không tìm thấy trang",
+    "notFoundDescription": "Đường dẫn có thể đã đổi hoặc nội dung hiện không còn hiển thị.",
+    "retry": "Thử lại",
+    "home": "Về trang chủ"
+  },
   "auth": {
     "signIn": "Đăng nhập",
     "signOut": "Đăng xuất",

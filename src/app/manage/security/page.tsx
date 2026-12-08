@@ -1,4 +1,4 @@
-import Link from "next/link";
+import Link from "@/components/route-link";
 import { getTranslations } from "next-intl/server";
 import { GoogleLinkForm } from "@/components/auth/google-link-form";
 import { PasswordForm } from "@/components/auth/password-form";

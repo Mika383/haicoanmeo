@@ -1,6 +1,6 @@
 import { ArrowLeft, ArrowRight, Images } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/route-link";
 import { getTranslations } from "next-intl/server";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";

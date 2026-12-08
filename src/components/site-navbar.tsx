@@ -2,7 +2,7 @@
 
 import { LogOutIcon } from "lucide-react";
 import Image from "next/image";
-import Link from "next/link";
+import Link from "@/components/route-link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { LanguageMenu } from "@/components/language-menu";
@@ -28,6 +28,7 @@ export function SiteNavbar({
   const auth = useTranslations("auth");
   const pathname = usePathname();
   if (!inOpening && pathname === "/") return null;
+  const BrandLink = inOpening ? "a" : Link;
   const galleryCurrent =
     pathname === "/gallery"
       ? "page"
@@ -39,7 +40,7 @@ export function SiteNavbar({
     <header
       className={`glass-surface ${styles.bar} ${inOpening ? "site-bar" : styles.pageBar}`}
     >
-      <a
+      <BrandLink
         className={styles.brand}
         href={inOpening ? "#welcome" : "/"}
         aria-label={site("title")}
@@ -61,7 +62,7 @@ export function SiteNavbar({
           unoptimized
           loading="eager"
         />
-      </a>
+      </BrandLink>
       <nav className={styles.gallery} aria-label={story("gallery")}>
         <Link href="/gallery" aria-current={galleryCurrent}>
           {story("gallery")}

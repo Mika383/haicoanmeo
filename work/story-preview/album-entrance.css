@@ -1,0 +1,514 @@
+.album-entrance {
+  position: absolute;
+  z-index: 4;
+  inset: 0;
+  overflow: clip;
+  background: var(--cream);
+  pointer-events: none;
+}
+
+.album-reading-surface {
+  position: absolute;
+  z-index: 5;
+  inset: 0;
+  visibility: hidden;
+  background: var(--cream);
+  clip-path: var(--album-page-inset, inset(50%));
+  pointer-events: none;
+}
+
+.album-world {
+  --album-room-left: -370px;
+  --album-room-back: -270px;
+  --album-wall-top: -850px;
+  --album-floor-level: 226px;
+  --album-table-back: -70px;
+  --album-table-depth: 286px;
+  --oak-light: oklch(82% .088 70);
+  --oak: oklch(72% .095 61);
+  --oak-shade: oklch(54% .082 52);
+  --window-trim: oklch(97% .025 67);
+  --warm-shadow: oklch(39% .077 41 / .28);
+  --sunlight: oklch(98% .073 89 / .58);
+  position: absolute;
+  inset: 0;
+}
+
+/* Independent paint layers prevent the wall planes and table from cutting through the props. */
+.album-view-layer {
+  position: absolute;
+  inset: 0;
+  isolation: isolate;
+  perspective: var(--album-perspective, 2000px);
+}
+
+.album-room-space {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  width: 0;
+  height: 0;
+  transform-origin: 0 0;
+  transform-style: preserve-3d;
+  transform: var(--album-camera);
+}
+
+.album-back-wall, .album-left-wall {
+  position: absolute;
+  left: var(--album-room-left);
+  top: var(--album-wall-top);
+  height: calc(var(--album-floor-level) - var(--album-wall-top));
+  border-bottom: 14px solid oklch(85% .042 49);
+  box-shadow: inset 0 -3px oklch(95% .034 58);
+}
+
+.album-back-wall {
+  --window-left: 46px;
+  --window-top: 430px;
+  --window-width: 430px;
+  --window-height: 272px;
+  width: 1800px;
+  transform: translateZ(var(--album-room-back));
+  background: radial-gradient(ellipse 265px 200px at 816px 590px, oklch(99% .079 82 / .7), transparent 79%),
+    radial-gradient(ellipse 540px 440px at 260px 610px, oklch(95% .044 54 / .66), transparent),
+    linear-gradient(111deg, oklch(89% .052 36), oklch(77% .085 33));
+}
+
+.album-left-wall {
+  left: calc(var(--album-room-left) - 1500px);
+  width: 1500px;
+  transform-origin: right center;
+  transform: translateZ(var(--album-room-back)) rotateY(90deg);
+  background: linear-gradient(270deg, oklch(77% .069 44), oklch(88% .049 48) 34%, oklch(80% .067 43));
+}
+
+.album-floor {
+  position: absolute;
+  left: var(--album-room-left);
+  top: var(--album-floor-level);
+  width: 1800px;
+  height: 1500px;
+  transform-origin: center top;
+  transform: translateZ(var(--album-room-back)) rotateX(90deg);
+  background: radial-gradient(ellipse 119px 148px at 863px 477px, var(--warm-shadow), transparent 88%),
+    radial-gradient(ellipse 96px 84px at 370px 567px, var(--warm-shadow), transparent 88%),
+    radial-gradient(ellipse 170px 48px at 778px 114px, var(--warm-shadow), transparent 90%),
+    radial-gradient(ellipse 280px 205px at 365px 360px, var(--warm-shadow), transparent 76%),
+    radial-gradient(ellipse 450px 300px at 300px 450px, var(--sunlight), transparent 73%),
+    repeating-linear-gradient(90deg, oklch(54% .077 49 / .30) 0 2px, transparent 2px 71px, oklch(90% .056 76 / .18) 71px 144px),
+    linear-gradient(175deg, var(--oak-shade), var(--oak-light) 35%, var(--oak));
+}
+
+.album-floor::before, .album-floor::after { content: ''; position: absolute; }
+.album-floor::before {
+  inset: 188px auto auto 62px;
+  width: 630px;
+  height: 568px;
+  border: 9px double oklch(89% .057 21);
+  border-radius: 36px;
+  background: radial-gradient(ellipse at 51% 40%, var(--warm-shadow), transparent 68%),
+    repeating-linear-gradient(0deg, oklch(97% .035 24 / .13) 0 2px, transparent 2px 8px),
+    linear-gradient(142deg, oklch(82% .071 15), oklch(76% .068 11));
+  box-shadow: 3px 5px 9px var(--warm-shadow), inset 0 0 0 2px oklch(68% .078 14 / .48);
+}
+.album-floor::after {
+  inset: 193px auto auto 150px;
+  width: 370px;
+  height: 570px;
+  transform: skewX(21deg);
+  background: linear-gradient(90deg, transparent 48%, oklch(60% .067 48 / .19) 49% 52%, transparent 53%),
+    repeating-linear-gradient(0deg, transparent 0 181px, oklch(60% .067 48 / .17) 183px 195px, transparent 198px 204px),
+    linear-gradient(151deg, var(--sunlight), oklch(97% .076 86 / .24) 76%, transparent);
+  mask-image: linear-gradient(transparent, var(--ink) 32%, var(--ink) 77%, transparent);
+}
+
+.album-window {
+  position: absolute;
+  top: var(--window-top);
+  left: var(--window-left);
+  width: var(--window-width);
+  height: var(--window-height);
+  border: 10px solid var(--window-trim);
+  border-radius: 18px 18px 4px 4px;
+  box-shadow: 3px 8px 0 oklch(68% .058 43 / .43), 0 0 38px oklch(98% .06 87 / .44);
+  background: oklch(91% .042 117);
+}
+
+.album-window-glass {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 9px 9px 2px 2px;
+  background: radial-gradient(ellipse at 27% 24%, oklch(99% .077 89) 0 9%, oklch(98% .065 88 / .42) 10% 15%, transparent 28%),
+    radial-gradient(ellipse at 11% 122%, oklch(73% .088 128) 0 44%, transparent 44.5%),
+    radial-gradient(ellipse at 83% 121%, oklch(80% .068 137) 0 52%, transparent 52.5%),
+    linear-gradient(163deg, oklch(89% .048 203), oklch(97% .045 88) 67%, oklch(85% .077 117));
+  box-shadow: inset 0 0 12px oklch(56% .065 131 / .27);
+}
+
+.album-window-cloud {
+  position: absolute;
+  inset: 24% auto auto 49%;
+  width: 85px;
+  height: 22px;
+  border-radius: 80% 90% 40% 40%;
+  background: oklch(99% .019 76 / .78);
+  box-shadow: 38px 13px 0 -4px oklch(99% .019 76 / .56), -146px 23px 0 -4px oklch(99% .024 76 / .58);
+}
+
+.album-garden-tree { position: absolute; width: 96px; height: 126px; }
+.album-garden-tree-far { bottom: 2%; left: -2%; scale: .72; transform-origin: bottom left; --leaf: oklch(66% .081 131); }
+.album-garden-tree-near { bottom: 6%; right: -1%; --leaf: oklch(60% .104 137); }
+.album-garden-tree::before, .album-garden-tree::after { content: ''; position: absolute; }
+.album-garden-tree::before {
+  inset: 37% 31% 0 25%;
+  background: linear-gradient(95deg, oklch(65% .067 55), oklch(54% .067 54));
+  clip-path: polygon(45% 100%, 44% 45%, 3% 11%, 13% 7%, 47% 32%, 49% 0, 59% 0, 58% 46%, 91% 21%, 98% 23%, 61% 62%, 66% 100%);
+}
+.album-garden-tree::after {
+  inset: 0 0 29%;
+  background: radial-gradient(ellipse at 35% 26%, color-mix(in oklch, var(--leaf) 77%, var(--paper)) 0 22%, transparent 24%),
+    radial-gradient(ellipse at 66% 42%, var(--leaf) 0 39%, transparent 40%),
+    radial-gradient(ellipse at 26% 67%, var(--leaf) 0 34%, transparent 35%);
+}
+.album-garden-flowers {
+  position: absolute;
+  inset: auto 0 0;
+  height: 29%;
+  background: radial-gradient(circle at 12px 16px, oklch(90% .065 347) 0 3px, transparent 3.5px) 0 13px / 33px 39px,
+    radial-gradient(circle at 7px 11px, oklch(95% .069 87) 0 2.5px, transparent 3px) 8px 14px / 45px 32px,
+    linear-gradient(8deg, oklch(66% .089 128), transparent 73%);
+  mask-image: linear-gradient(transparent, var(--ink) 40%);
+}
+
+.album-window-frame {
+  position: absolute;
+  inset: 0;
+  border-radius: 9px 9px 2px 2px;
+  background: linear-gradient(90deg, transparent 32.5%, var(--window-trim) 32.5% 34.2%, transparent 34.2% 65.8%, var(--window-trim) 65.8% 67.5%, transparent 67.5%),
+    linear-gradient(180deg, transparent 29%, var(--window-trim) 29% 32%, transparent 32%);
+  border: 1px solid oklch(86% .036 70);
+}
+
+.album-window::after {
+  content: '';
+  position: absolute;
+  inset: calc(100% + 5px) -13px auto;
+  height: 8px;
+  background: linear-gradient(var(--window-trim) 52%, oklch(81% .058 51) 53%);
+  box-shadow: 0 5px 7px var(--warm-shadow);
+}
+
+.album-curtain {
+  position: absolute;
+  top: calc(var(--window-top) - 13px);
+  width: 51px;
+  height: calc(var(--window-height) + 29px);
+  background: repeating-linear-gradient(90deg, oklch(98% .031 72 / .88) 0 7px, oklch(81% .061 54 / .53) 12px, oklch(98% .031 72 / .7) 18px);
+  clip-path: polygon(0 0, 100% 0, 84% 42%, 100% 98%, 54% 100%, 3% 96%, 13% 52%);
+}
+.album-curtain-left { left: calc(var(--window-left) - 12px); }
+.album-curtain-right { left: calc(var(--window-left) + var(--window-width) - 30px); }
+
+.album-wall-shelf { position: absolute; inset: 535px auto auto 515px; width: 145px; height: 87px; }
+.album-wall-shelf::after {
+  content: '';
+  position: absolute;
+  inset: 100% 0 auto;
+  height: 10px;
+  border-radius: 2px;
+  background: linear-gradient(var(--oak-light), var(--oak-shade));
+  box-shadow: 3px 4px 9px var(--warm-shadow);
+}
+.album-shelf-plant.mini-plant {
+  --balcony-white: var(--paper);
+  --petal: oklch(76% .105 17);
+  --petal-edge: oklch(88% .069 17);
+  position: absolute;
+  inset: auto auto 0 8px;
+  width: 65px;
+}
+.album-shelf-stack {
+  position: absolute;
+  inset: auto 9px 0 auto;
+  width: 69px;
+  height: 10px;
+  border: 2px solid oklch(63% .077 126);
+  border-radius: 3px 1px 1px 3px;
+  box-shadow: -6px -10px 0 -1px oklch(75% .098 19), -1px -18px 0 -2px oklch(60% .073 44);
+  background: var(--paper);
+}
+
+.album-bookcase {
+  position: absolute;
+  inset: -230px auto auto 302px;
+  width: 224px;
+  height: 456px;
+  transform: translateZ(-174px);
+  transform-style: preserve-3d;
+}
+.album-bookcase-face {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-rows: 1fr .88fr 1.04fr;
+  border: 9px solid var(--oak-shade);
+  background: linear-gradient(111deg, var(--oak-shade), oklch(42% .068 47));
+}
+.album-bookcase::before, .album-bookcase-side {
+  position: absolute;
+  top: 0;
+  left: 0;
+  background: linear-gradient(95deg, var(--oak-shade), var(--oak));
+}
+.album-bookcase::before {
+  content: '';
+  width: 100%;
+  height: 78px;
+  transform-origin: center top;
+  transform: rotateX(-90deg);
+}
+.album-bookcase-side { width: 78px; height: 100%; transform-origin: left center; transform: rotateY(90deg); }
+.album-bookcase-shelf {
+  position: relative;
+  border-bottom: 9px solid var(--oak);
+  box-shadow: inset 0 8px 15px oklch(34% .067 43 / .32), 0 2px var(--oak-shade);
+}
+.album-room-books { position: absolute; inset: auto auto 1px 16px; display: flex; align-items: end; }
+.album-room-books-short { left: auto; right: 12px; scale: .77; transform-origin: right bottom; }
+.album-room-books i {
+  width: 14px;
+  height: 77px;
+  border-radius: 2px 3px 1px 1px;
+  background: linear-gradient(0deg, transparent 8px, oklch(97% .033 64 / .55) 9px 11px, transparent 12px calc(100% - 12px), oklch(97% .033 64 / .43) calc(100% - 11px) calc(100% - 9px), transparent calc(100% - 8px)),
+    linear-gradient(90deg, var(--warm-shadow), transparent 42%), var(--book-color, oklch(77% .09 20));
+}
+.album-room-books i:nth-child(2) { --book-color: oklch(69% .079 137); height: 92px; width: 19px; }
+.album-room-books i:nth-child(3) { --book-color: oklch(84% .08 75); height: 85px; }
+.album-room-books i:nth-child(4) { --book-color: oklch(68% .082 16); height: 69px; width: 22px; }
+.album-room-books i:nth-child(5) { --book-color: oklch(77% .047 258); height: 71px; transform: rotate(-8deg); transform-origin: bottom left; }
+.album-shelf-vase {
+  position: absolute;
+  inset: auto 23px 1px auto;
+  width: 37px;
+  height: 53px;
+  border-radius: 35% 35% 45% 45% / 24% 24% 34% 34%;
+  background: linear-gradient(94deg, oklch(71% .083 42), oklch(91% .058 60) 35%, oklch(81% .078 56));
+}
+.album-shelf-vase::before { content: ''; position: absolute; inset: -4px 22% auto; height: 8px; border-radius: 50%; border: 2px solid oklch(91% .049 59); background: var(--oak-shade); }
+.album-shelf-box {
+  position: absolute;
+  inset: auto auto 1px 15px;
+  width: 64px;
+  height: 49px;
+  border: 2px solid oklch(86% .077 58);
+  border-top-width: 6px;
+  border-radius: 3px;
+  background: radial-gradient(ellipse 9px 2px at 50% 40%, var(--oak-shade) 95%, transparent),
+    repeating-linear-gradient(0deg, var(--oak) 0 3px, var(--oak-light) 3px 5px);
+}
+.album-bookcase-doors { display: flex; gap: 3px; padding: 5px 2px 1px; }
+.album-bookcase-doors i {
+  flex: 1;
+  border: 3px solid var(--oak);
+  box-shadow: inset 0 0 0 1px var(--oak-light);
+  background: radial-gradient(circle 3px at 82% 46%, var(--paper) 96%, transparent), linear-gradient(97deg, var(--oak), var(--oak-light));
+}
+.album-bookcase-doors i + i { scale: -1 1; }
+
+.album-room-lamp { position: absolute; inset: -113px 12px auto auto; width: 92px; height: 113px; }
+.album-room-lamp::before {
+  content: '';
+  position: absolute;
+  inset: -26px -41px -14px;
+  background: radial-gradient(ellipse, oklch(99% .081 84 / .63), transparent 68%);
+}
+.album-room-lamp i {
+  position: absolute;
+  inset: 45% 47% 8%;
+  border-radius: 4px;
+  background: linear-gradient(90deg, var(--oak-shade), var(--oak-light));
+}
+.album-room-lamp i::after {
+  content: '';
+  position: absolute;
+  inset: auto -14px -4px;
+  height: 11px;
+  border-radius: 50%;
+  background: linear-gradient(var(--oak-light), var(--oak-shade));
+}
+.album-room-lamp::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 43%;
+  clip-path: polygon(20% 0, 80% 0, 100% 92%, 83% 100%, 17% 100%, 0 92%);
+  background: repeating-linear-gradient(90deg, transparent 0 4px, oklch(69% .09 57 / .14) 4px 5px, transparent 5px 8px),
+    radial-gradient(ellipse at 50% 84%, var(--paper), oklch(91% .089 81) 60%, oklch(83% .09 68));
+}
+
+.album-table {
+  position: absolute;
+  top: 0;
+  left: -250px;
+  width: 500px;
+  height: var(--album-table-depth);
+  transform-style: preserve-3d;
+}
+
+.album-table-top {
+  position: absolute;
+  inset: 0;
+  transform-origin: center top;
+  transform: translateZ(var(--album-table-back)) rotateX(90deg);
+  transform-style: preserve-3d;
+}
+
+.album-table-surface {
+  position: absolute;
+  inset: 0;
+  transform: translateZ(1px);
+  background: linear-gradient(136deg, var(--sunlight), transparent 62%),
+    repeating-linear-gradient(2deg, oklch(50% .06 53 / .13) 0 1px, transparent 1px 5px, oklch(94% .055 70 / .18) 5px 6px, transparent 6px 12px),
+    linear-gradient(180deg, var(--oak), var(--oak-light));
+}
+
+.album-table-surface::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 53% 0, 74% 100%, 12% 100%);
+  background: repeating-linear-gradient(9deg, transparent 0 29px, oklch(62% .067 54 / .12) 30px 38px, transparent 40px 72px),
+    linear-gradient(111deg, var(--sunlight), oklch(99% .061 89 / .23));
+}
+
+.album-table-front, .album-table-side {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 18px;
+  background: linear-gradient(var(--oak-light), var(--oak) 18%, var(--oak-shade));
+}
+
+.album-table-front { transform: translateZ(calc(var(--album-table-back) + var(--album-table-depth))); }
+.album-table-side {
+  width: var(--album-table-depth);
+  transform-origin: left center;
+  transform: translateZ(var(--album-table-back)) rotateY(-90deg);
+  background: linear-gradient(var(--oak), var(--oak-shade));
+}
+
+.album-table-leg {
+  position: absolute;
+  top: 17px;
+  width: 24px;
+  height: calc(var(--album-floor-level) - 17px);
+  transform: translateZ(var(--leg-depth));
+  transform-style: preserve-3d;
+  --leg-depth: calc(var(--album-table-back) + var(--album-table-depth) - 13px);
+  background: linear-gradient(90deg, var(--oak-shade), var(--oak) 24%, var(--oak-light) 64%, var(--oak));
+}
+.album-table-leg::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  transform-origin: left center;
+  transform: rotateY(90deg);
+  background: linear-gradient(90deg, var(--oak), var(--oak-shade));
+}
+.album-table-leg-left { left: 25px; }
+.album-table-leg-right { right: 25px; }
+.album-table-leg-back { --leg-depth: calc(var(--album-table-back) + 36px); }
+
+.album-rest {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  translate: -50% -50% 6px;
+  width: 162px;
+  aspect-ratio: .9;
+  transform-style: preserve-3d;
+}
+
+.album-desk-shadow {
+  position: absolute;
+  inset: -6px -9px -12px -4px;
+  translate: 0 0 -4px;
+  background: radial-gradient(ellipse, oklch(33% .079 42 / .43), transparent 72%);
+}
+
+.album-hold, .album-cover, .album-leaves, .album-cover-front, .album-cover-lining { position: absolute; inset: 0; }
+.album-hold, .album-cover { transform-style: preserve-3d; }
+.album-cover { transform-origin: left center; }
+
+.album-leaves {
+  border-radius: 2px 5px 5px 2px;
+  background: var(--cream);
+  box-shadow: 0 1px var(--line), 0 3px var(--paper), 0 4px var(--line), 0 6px oklch(62% .091 25);
+  translate: 0 0 -1px;
+}
+
+.album-endpaper {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(90deg, oklch(63% .076 33 / .21), transparent 8%),
+    linear-gradient(138deg, var(--paper), transparent 76%);
+}
+
+.album-endpaper::before {
+  content: '';
+  position: absolute;
+  inset: 9%;
+  border: 1px solid color-mix(in oklch, var(--line) 58%, transparent);
+  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px color-mix(in oklch, var(--line) 42%, transparent);
+}
+
+.album-cover-front, .album-cover-lining {
+  backface-visibility: hidden;
+  border-radius: 3px 5px 5px 3px;
+}
+
+.album-cover-front {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  color: var(--deep);
+  text-align: center;
+  background: repeating-linear-gradient(0deg, oklch(100% .015 20 / .12) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, oklch(56% .07 15 / .08) 0 1px, transparent 1px 3px),
+    linear-gradient(90deg, oklch(77% .09 15), oklch(86% .073 17) 8%, oklch(91% .052 25) 70%);
+  border: 1px solid oklch(67% .086 24);
+  box-shadow: inset 0 0 0 2px oklch(96% .036 22 / .5);
+  container-type: inline-size;
+}
+
+.album-cover-front::before {
+  content: '';
+  position: absolute;
+  inset: 7%;
+  border: 1px solid oklch(62% .073 27 / .38);
+}
+
+.album-cover-front img { width: 68%; height: auto; }
+.album-cover-front p { margin-top: 8%; font: italic 500 8cqi/1.25 var(--display); }
+.album-cover-lining {
+  transform: rotateY(180deg);
+  background: linear-gradient(270deg, oklch(71% .07 34 / .32), transparent 12%), var(--paper);
+  border: 2px solid oklch(79% .077 23);
+}
+
+.album-entrance-hint {
+  position: absolute;
+  inset: auto auto clamp(28px, 6svh, 62px) calc(50% - var(--index-gutter) / 2);
+  translate: -50% 0;
+  padding: 7px 14px;
+  border-radius: 30px;
+  background: color-mix(in oklch, var(--paper) 81%, transparent);
+  font-size: .8rem;
+  white-space: nowrap;
+}
+.album-entrance-hint span { margin-inline-start: 4px; color: var(--rose); }
+
+@media (max-width: 550px) {
+  .album-wall-shelf { top: 720px; left: 286px; width: 142px; height: 55px; }
+  .album-shelf-plant.mini-plant { width: 43px; }
+  .album-shelf-stack { right: 6px; width: 52px; }
+}

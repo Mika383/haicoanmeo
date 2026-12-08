@@ -5,10 +5,17 @@ import { PrismaClient } from "@/generated/prisma/client";
 
 const globalDatabase: typeof globalThis & {
   haicoanmeoPrisma?: PrismaClient;
+  haicoanmeoPrismaConstructor?: typeof PrismaClient;
 } = globalThis;
 
 export function getPrisma() {
-  if (globalDatabase.haicoanmeoPrisma) return globalDatabase.haicoanmeoPrisma;
+  if (
+    globalDatabase.haicoanmeoPrisma &&
+    (process.env.NODE_ENV === "production" ||
+      globalDatabase.haicoanmeoPrismaConstructor === PrismaClient)
+  ) {
+    return globalDatabase.haicoanmeoPrisma;
+  }
 
   const connectionString = process.env.DATABASE_URL;
   if (!connectionString) throw new Error("DATABASE_URL is missing");
@@ -22,5 +29,6 @@ export function getPrisma() {
     transactionOptions: { maxWait: 12_000, timeout: 12_000 },
   });
   globalDatabase.haicoanmeoPrisma = prisma;
+  globalDatabase.haicoanmeoPrismaConstructor = PrismaClient;
   return prisma;
 }

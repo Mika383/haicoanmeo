@@ -4,111 +4,359 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width,initial-scale=1">
     <title>Hai Con Mèo · Chuyện của chúng mình</title>
+    <script>
+      if (matchMedia('(prefers-reduced-motion: no-preference) and (min-height: 590px)').matches) {
+        document.documentElement.classList.add('opening-pending');
+        document.addEventListener('DOMContentLoaded', () => {
+          document.documentElement.classList.remove('opening-pending');
+        }, { once: true });
+      }
+    </script>
     <link rel="icon" href="media/logo-icon.webp" type="image/webp">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,500;0,7..72,600;1,7..72,500&display=swap" rel="stylesheet" media="print" onload="this.media='all'; document.fonts.ready.then(() => window.ScrollTrigger?.refresh())">
     <link rel="stylesheet" href="story.css">
+    <link rel="stylesheet" href="balcony.css">
+    <link rel="stylesheet" href="letter.css">
+    <link rel="stylesheet" href="clock.css">
+    <link rel="stylesheet" href="album-entrance.css">
+    <link rel="stylesheet" href="album-furnishings.css">
     <script defer src="vendor/gsap.min.js"></script>
     <script defer src="vendor/ScrollTrigger.min.js"></script>
     <script defer src="vendor/lenis.min.js"></script>
     <script defer src="vendor/motion.js"></script>
     <script defer src="page-turn.js"></script>
+    <script defer src="opening.js"></script>
+    <script defer src="letter.js"></script>
+    <script defer src="clock.js"></script>
+    <script defer src="album-entrance.js"></script>
+    <script defer src="story-index.js"></script>
     <script defer src="story.js"></script>
   </head>
   <body>
-    <header class="site-bar">
-      <a class="brand" href="#welcome" aria-label="Hai Con Mèo, về đầu trang">
-        <img src="media/logo-icon.webp" alt="" width="40" height="33">
-        <img class="brand-wordmark" src="media/logo-wordmark.webp" alt="HaiCoanMeo" width="112" height="25">
-      </a>
-      <nav aria-label="Các phần của câu chuyện">
-        <a href="#introductions">Hai đứa</a>
-        <a href="#counter">Bộ đếm</a>
-        <a href="#timeline">Kỷ niệm</a>
+    <aside class="story-index" aria-label="Tiến trình album">
+      <div class="story-scrollbar" role="scrollbar" tabindex="0" aria-label="Cuộn album" aria-controls="story-main" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-orientation="vertical">
+        <div class="story-scrollbar-track" aria-hidden="true"></div>
+        <div class="story-scrollbar-thumb" aria-hidden="true"></div>
+      </div>
+      <nav class="story-index-chapters" aria-label="Mục lục album">
+        <ol class="story-index-list">
+          <li><a href="#welcome" aria-current="location">Mở đầu</a></li>
+          <li><a href="#about-us">Về bọn tớ</a></li>
+          <li><a href="#introductions">Hân</a></li>
+          <li><a href="#hai">Hải</a></li>
+          <li><a href="#counter">Bên nhau</a></li>
+          <li><a href="#timeline">Kỷ niệm</a></li>
+          <li><a href="#ending">Lời kết</a></li>
+          <li><a href="#thanks">Cảm ơn</a></li>
+        </ol>
       </nav>
-    </header>
-
-    <main>
-      <section class="hero chapter" id="welcome" aria-labelledby="welcome-title">
-        <div class="hero-inner content-width">
-          <div class="welcome-copy">
-            <p class="eyebrow">Chào mừng bạn đến với</p>
-            <h1 id="welcome-title">Thế giới của<br><em>hai chúng mình.</em></h1>
-            <p class="hero-byline">Hân <span aria-hidden="true">♡</span> Hải</p>
-            <a class="button button-primary" href="#introductions">Mở album <span aria-hidden="true">↓</span></a>
+    </aside>
+    <main id="story-main">
+      <div class="opening" id="welcome">
+        <div class="opening-stage">
+          <header class="site-bar">
+            <a class="brand" href="#welcome" aria-label="Hai Con Mèo, về đầu trang">
+              <img src="media/logo-icon.webp" alt="" width="40" height="33">
+              <img class="brand-wordmark" src="media/logo-wordmark.webp" alt="HaiCoanMeo" width="112" height="25">
+            </a>
+            <nav aria-label="Các phần của câu chuyện">
+              <a href="#about-us">Hai đứa</a>
+              <a href="#counter">Bộ đếm</a>
+              <a href="#timeline">Kỷ niệm</a>
+            </nav>
+          </header>
+          <section class="hero chapter" aria-labelledby="welcome-title">
+            <div class="balcony" aria-hidden="true">
+              <div class="balcony-window">
+                <div class="balcony-pane balcony-pane-left"></div>
+                <div class="balcony-pane balcony-pane-right"></div>
+              </div>
+              <div class="balcony-deck">
+                <div class="balcony-rail"></div>
+                <div class="balcony-sill"></div>
+                <div class="balcony-prop mini-plant plant-rose">
+                  <div class="plant-stems"><i></i><i></i><i></i><b></b><b></b><b></b></div><div class="plant-pot"></div>
+                </div>
+                <div class="balcony-prop mini-plant plant-daisy">
+                  <div class="plant-stems"><i></i><i></i><i></i><b></b><b></b><b></b></div><div class="plant-pot"></div>
+                </div>
+                <div class="balcony-prop balcony-drink drink-coffee"><div class="drink-glass"><i></i><i></i><i></i></div></div>
+                <div class="balcony-prop balcony-drink drink-matcha"><div class="drink-glass"><i></i><i></i><i></i></div></div>
+                <div class="balcony-prop mini-plant plant-lilac">
+                  <div class="plant-stems"><i></i><i></i><i></i><b></b><b></b><b></b></div><div class="plant-pot"></div>
+                </div>
+              </div>
+            </div>
+            <div class="hero-inner content-width">
+              <div class="welcome-copy">
+                <p class="eyebrow">Chào mừng bạn đến với</p>
+                <h1 id="welcome-title" tabindex="-1">Thế giới của<br><em>hai chúng mình.</em></h1>
+                <p class="hero-byline">Hân <span aria-hidden="true">♡</span> Hải</p>
+                <a class="button button-primary" href="#about-us">Mở album <span aria-hidden="true">↓</span></a>
+              </div>
+              <figure class="cover-photo">
+                <div class="cover-frame"><img src="media/couple.webp" alt="Ảnh minh họa một cặp đôi đi bộ qua đồng cỏ vào cuối ngày" width="500" height="750" fetchpriority="high"></div>
+                <span class="cover-flourish" aria-hidden="true">✧</span>
+                <figcaption>Chuyện của chúng mình</figcaption>
+              </figure>
+            </div>
+          </section>
+          <div class="opening-blind">
+            <img class="blind-logo" src="media/logo-full.webp" alt="HaiCoanMeo, Hân và Hải" width="560" height="501" fetchpriority="high">
+            <div class="blind-slats" aria-hidden="true"></div>
+            <div class="blind-control">
+              <span class="blind-cord" aria-hidden="true"></span>
+              <button class="button blind-pull" type="button">Kéo rèm lên <span aria-hidden="true">↑</span></button>
+              <p class="blind-hint">Cuộn xuống để mở</p>
+            </div>
           </div>
-          <figure class="cover-photo">
-            <div class="cover-frame"><img src="media/couple.webp" alt="Ảnh minh họa một cặp đôi đi bộ qua đồng cỏ vào cuối ngày" width="500" height="750" fetchpriority="high"></div>
-            <span class="cover-flourish" aria-hidden="true">✧</span>
-            <figcaption>Chuyện của chúng mình</figcaption>
-          </figure>
+        </div>
+      </div>
+
+      <section class="about-us chapter" id="about-us" aria-labelledby="about-us-title">
+        <div class="letter-stage">
+          <div class="letter-object">
+            <div class="envelope-back" aria-hidden="true"></div>
+            <div class="letter-sheet" aria-hidden="true"><p>Hân <span>♡</span> Hải</p></div>
+            <div class="envelope-pocket" aria-hidden="true"></div>
+            <div class="envelope-flap" aria-hidden="true"></div>
+            <div class="envelope-seal" aria-hidden="true">
+              <img src="media/logo-icon.webp" alt="" width="52" height="43" loading="lazy">
+            </div>
+          </div>
+          <p class="letter-hint" aria-hidden="true">Cuộn để mở thư <span>↓</span></p>
+          <div class="letter-pages">
+            <div class="letter-paper-run">
+              <div class="letter-face letter-cover"><p>Hân <span>♡</span> Hải</p></div>
+              <div class="letter-joint">
+                <div class="letter-face letter-title-panel">
+                  <div class="content-width">
+                    <h2 id="about-us-title"><span>Một chút</span><em>về bọn tớ.</em></h2>
+                  </div>
+                </div>
+                <div class="letter-joint">
+                  <section class="letter-face profile chapter" id="introductions" aria-labelledby="han-title">
+                    <div class="profile-sheet">
+                      <div class="profile-inner content-width">
+                        <figure class="portrait portrait-han">
+                          <div class="portrait-film"><img src="media/han.webp" alt="Ảnh minh họa chân dung bạn nữ" width="800" height="1120" loading="lazy"></div>
+                          <figcaption>Ảnh minh họa</figcaption>
+                        </figure>
+                        <div class="profile-copy">
+                          <p class="eyebrow">Tụi mình là…</p>
+                          <h2 id="han-title">Hân<span aria-hidden="true">.</span></h2>
+                          <p data-profile-typing>Một đứa thích những buổi cà phê kéo dài, hay giữ lại vài tấm ảnh của những ngày bình thường.</p>
+                        </div>
+                      </div>
+                    </div>
+                  </section>
+                  <div class="letter-joint">
+                    <section class="letter-face profile profile-hai chapter" id="hai" aria-labelledby="hai-title">
+                      <div class="profile-sheet">
+                        <div class="profile-inner content-width">
+                          <div class="profile-copy">
+                            <p class="eyebrow">Và đây là…</p>
+                            <h2 id="hai-title">Hải<span aria-hidden="true">.</span></h2>
+                            <p>Một đứa thích những chuyến đi ngẫu hứng, và luôn có chỗ trong máy ảnh cho thêm một kỷ niệm.</p>
+                          </div>
+                          <figure class="portrait portrait-hai">
+                            <img src="media/hai.webp" alt="Ảnh minh họa chân dung bạn nam" width="800" height="1120" loading="lazy">
+                            <figcaption>Ảnh minh họa</figcaption>
+                          </figure>
+                        </div>
+                      </div>
+                    </section>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <p class="letter-next-hint" aria-hidden="true" hidden>Cuộn để mở nếp tiếp <span>↓</span></p>
         </div>
       </section>
 
-      <section class="profile chapter" id="introductions" aria-labelledby="han-title">
-        <div class="profile-inner content-width">
-          <figure class="portrait portrait-han" data-reveal>
-            <img src="media/han.webp" alt="Ảnh minh họa chân dung bạn nữ" width="800" height="1120" loading="lazy">
-            <figcaption>Ảnh minh họa</figcaption>
-          </figure>
-          <div class="profile-copy" data-reveal>
-            <p class="eyebrow">Tụi mình là…</p>
-            <h2 id="han-title">Hân<span aria-hidden="true">.</span></h2>
-            <p>Một đứa thích những buổi cà phê kéo dài, hay giữ lại vài tấm ảnh của những ngày bình thường.</p>
+      <div class="time-stage">
+        <div class="clock-scene" aria-hidden="true" hidden>
+          <div class="clock-room">
+            <div class="clock-art">
+              <div class="clock-orbit clock-orbit-outer"></div>
+              <div class="clock-orbit clock-orbit-inner"></div>
+              <div class="clock-shadow"></div>
+              <div class="keepsake-clock">
+                <div class="clock-shell">
+                  <div class="clock-dial">
+                    <div class="clock-ticks"></div>
+                    <span class="clock-number clock-twelve">12</span>
+                    <span class="clock-number clock-three">3</span>
+                    <span class="clock-number clock-six">6</span>
+                    <span class="clock-number clock-nine">9</span>
+                    <i class="clock-hand clock-hour"></i>
+                    <i class="clock-hand clock-minute"></i>
+                    <i class="clock-hand clock-second"></i>
+                    <i class="clock-hub"></i>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="clock-hint">Cuộn để tua thời gian <span>↓</span></p>
           </div>
         </div>
-      </section>
 
-      <div class="interlude" aria-hidden="true"><div data-reveal><span></span>♡<span></span></div></div>
-
-      <section class="profile profile-hai chapter" aria-labelledby="hai-title">
-        <div class="profile-inner content-width">
-          <div class="profile-copy" data-reveal>
-            <p class="eyebrow">Và đây là…</p>
-            <h2 id="hai-title">Hải<span aria-hidden="true">.</span></h2>
-            <p>Một đứa thích những chuyến đi ngẫu hứng, và luôn có chỗ trong máy ảnh cho thêm một kỷ niệm.</p>
+        <section class="counter chapter" id="counter" aria-labelledby="counter-title">
+          <div class="drift-layer" aria-hidden="true"><span>♡</span><span>✧</span><span>♡</span><span>✶</span><span>✧</span><span>♡</span><span>✧</span></div>
+          <div class="counter-inner content-width">
+            <h2 id="counter-title">Tụi mình đã đồng hành<br><em>cùng nhau được…</em></h2>
+            <div class="polaroids">
+              <figure class="polaroid" data-photo style="--tilt:-10deg">
+                <div class="polaroid-image"><img src="media/hills.webp" alt="Đồi xanh lúc bình minh" width="750" height="500" loading="lazy"></div>
+                <figcaption>Một chuyến đi</figcaption>
+              </figure>
+              <figure class="polaroid" data-photo style="--tilt:3deg">
+                <div class="polaroid-image"><img src="media/couple.webp" alt="Hai người cùng đi qua đồng cỏ" width="500" height="750" loading="lazy"></div>
+                <figcaption>Hai chúng mình</figcaption>
+              </figure>
+              <figure class="polaroid" data-photo style="--tilt:11deg">
+                <div class="polaroid-image"><img src="media/coffee.webp" alt="Hai tách cà phê trên bàn gỗ" width="640" height="427" loading="lazy"></div>
+                <figcaption>Một buổi cà phê</figcaption>
+              </figure>
+            </div>
+            <dl class="counter-values">
+              <div><dt>Ngày</dt><dd data-days>—</dd></div>
+              <div><dt>Tháng</dt><dd data-months>—</dd></div>
+              <div><dt>Năm</dt><dd data-years>—</dd></div>
+            </dl>
+            <p class="date-note">Mốc minh họa <time datetime="2025-02-14">14/02/2025</time></p>
+            <div class="counter-controls">
+              <button class="button" type="button" data-edit-photos>Chỉnh ảnh</button>
+              <button class="button" type="button" data-motion-toggle>Tạm dừng nền</button>
+            </div>
           </div>
-          <figure class="portrait portrait-hai" data-reveal>
-            <img src="media/hai.webp" alt="Ảnh minh họa chân dung bạn nam" width="800" height="1120" loading="lazy">
-            <figcaption>Ảnh minh họa</figcaption>
-          </figure>
-        </div>
-      </section>
-
-      <section class="counter chapter" id="counter" aria-labelledby="counter-title">
-        <div class="drift-layer" aria-hidden="true"><span>♡</span><span>✧</span><span>♡</span><span>✶</span><span>✧</span><span>♡</span><span>✧</span></div>
-        <div class="counter-inner content-width">
-          <h2 id="counter-title" data-reveal>Tụi mình đã đồng hành<br><em>cùng nhau được…</em></h2>
-          <div class="polaroids">
-            <figure class="polaroid" data-photo style="--tilt:-10deg">
-              <div class="polaroid-image"><img src="media/hills.webp" alt="Đồi xanh lúc bình minh" width="750" height="500" loading="lazy"></div>
-              <figcaption>Một chuyến đi</figcaption>
-            </figure>
-            <figure class="polaroid" data-photo style="--tilt:3deg">
-              <div class="polaroid-image"><img src="media/couple.webp" alt="Hai người cùng đi qua đồng cỏ" width="500" height="750" loading="lazy"></div>
-              <figcaption>Hai chúng mình</figcaption>
-            </figure>
-            <figure class="polaroid" data-photo style="--tilt:11deg">
-              <div class="polaroid-image"><img src="media/coffee.webp" alt="Hai tách cà phê trên bàn gỗ" width="640" height="427" loading="lazy"></div>
-              <figcaption>Một buổi cà phê</figcaption>
-            </figure>
-          </div>
-          <dl class="counter-values">
-            <div><dt>Ngày</dt><dd data-days>—</dd></div>
-            <div><dt>Tháng</dt><dd data-months>—</dd></div>
-            <div><dt>Năm</dt><dd data-years>—</dd></div>
-          </dl>
-          <p class="date-note">Mốc minh họa <time datetime="2025-02-14">14/02/2025</time></p>
-          <div class="counter-controls">
-            <button class="button" type="button" data-edit-photos>Chỉnh ảnh</button>
-            <button class="button" type="button" data-motion-toggle>Tạm dừng nền</button>
-          </div>
-        </div>
-      </section>
+        </section>
+      </div>
 
       <section class="book" id="timeline" aria-labelledby="timeline-title">
         <div class="book-stage">
+          <div class="album-entrance" aria-hidden="true" hidden>
+            <div class="album-world">
+              <div class="album-view-layer">
+                <div class="album-room-space">
+                  <div class="album-floor"></div>
+                </div>
+              </div>
+              <div class="album-view-layer">
+                <div class="album-room-space">
+                  <div class="album-left-wall"></div>
+                  <div class="album-left-wall-art">
+                    <div class="album-wall-print album-wall-print-large"><i></i></div>
+                    <div class="album-wall-print album-wall-print-small"><i></i></div>
+                  </div>
+                </div>
+              </div>
+              <div class="album-view-layer">
+                <div class="album-room-space">
+                  <div class="album-back-wall">
+                    <div class="album-window">
+                      <div class="album-window-glass">
+                        <div class="album-window-cloud"></div>
+                        <div class="album-garden-tree album-garden-tree-far"></div>
+                        <div class="album-garden-tree album-garden-tree-near"></div>
+                        <div class="album-garden-flowers"></div>
+                      </div>
+                      <div class="album-window-frame"></div>
+                    </div>
+                    <div class="album-curtain album-curtain-left"></div>
+                    <div class="album-curtain album-curtain-right"></div>
+                    <div class="album-wall-shelf">
+                      <div class="album-shelf-plant mini-plant plant-rose">
+                        <div class="plant-stems"><i></i><i></i><i></i><b></b><b></b><b></b></div>
+                        <div class="plant-pot"></div>
+                      </div>
+                      <div class="album-shelf-stack"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="album-view-layer">
+                <div class="album-room-space">
+                  <div class="album-bookcase">
+                    <div class="album-bookcase-side"></div>
+                    <div class="album-bookcase-face">
+                      <div class="album-bookcase-shelf">
+                        <div class="album-room-books"><i></i><i></i><i></i><i></i><i></i></div>
+                        <div class="album-shelf-vase"></div>
+                      </div>
+                      <div class="album-bookcase-shelf">
+                        <div class="album-shelf-box"></div>
+                        <div class="album-room-books album-room-books-short"><i></i><i></i><i></i><i></i></div>
+                      </div>
+                      <div class="album-bookcase-doors"><i></i><i></i></div>
+                    </div>
+                    <div class="album-room-lamp"><i></i></div>
+                  </div>
+                  <div class="album-sofa">
+                    <div class="album-sofa-back"></div>
+                    <div class="album-sofa-front"></div>
+                    <div class="album-sofa-seat"></div>
+                    <div class="album-sofa-arm album-sofa-arm-first"></div>
+                    <div class="album-sofa-arm album-sofa-arm-last"></div>
+                    <div class="album-sofa-pillow album-sofa-pillow-rose"></div>
+                    <div class="album-sofa-pillow album-sofa-pillow-cream"></div>
+                  </div>
+                  <div class="album-wastebasket"><i></i></div>
+                  <div class="album-table">
+                    <div class="album-table-leg album-table-leg-back album-table-leg-left"></div>
+                    <div class="album-table-leg album-table-leg-back album-table-leg-right"></div>
+                    <div class="album-table-leg album-table-leg-left"></div>
+                    <div class="album-table-leg album-table-leg-right"></div>
+                    <div class="album-table-side"></div>
+                    <div class="album-table-front"></div>
+                    <div class="album-table-top">
+                      <div class="album-table-surface"></div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+              <div class="album-view-layer">
+                <div class="album-room-space">
+                  <div class="album-chair">
+                    <i class="album-chair-leg"></i><i class="album-chair-leg"></i>
+                    <i class="album-chair-leg"></i><i class="album-chair-leg"></i>
+                    <div class="album-chair-seat"></div>
+                    <div class="album-chair-apron"></div>
+                    <div class="album-chair-back"></div>
+                  </div>
+                </div>
+              </div>
+              <div class="album-view-layer">
+                <div class="album-room-space">
+                  <div class="album-table">
+                    <div class="album-table-top album-table-contents">
+                      <div class="album-desk-notebook"></div>
+                      <div class="album-desk-pencil"></div>
+                      <div class="album-desk-mug"><i></i></div>
+                      <div class="album-rest">
+                        <div class="album-desk-shadow"></div>
+                        <div class="album-hold">
+                          <div class="album-leaves"><div class="album-endpaper"></div></div>
+                          <div class="album-cover">
+                            <div class="album-cover-front">
+                              <img src="media/logo-full.webp" alt="" width="220" height="140">
+                              <p>Kỷ niệm của tụi mình</p>
+                            </div>
+                            <div class="album-cover-lining"></div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+            <p class="album-entrance-hint">Cuộn để mở album <span>↓</span></p>
+          </div>
+          <div class="album-reading-surface" aria-hidden="true" hidden></div>
           <div class="book-paper">
             <div class="timeline-page">
               <div class="timeline-heading content-width">
@@ -138,9 +386,9 @@
         </div>
       </section>
 
-      <section class="thanks chapter" aria-labelledby="thanks-title">
-        <img src="media/logo-icon.webp" alt="" width="96" height="80" loading="lazy" data-reveal>
-        <h2 id="thanks-title" data-reveal>Cảm ơn mọi người<br><em>đã xem.</em></h2>
+      <section class="thanks chapter" id="thanks" aria-labelledby="thanks-title">
+        <img src="media/logo-icon.webp" alt="" width="96" height="80" loading="lazy">
+        <h2 id="thanks-title">Cảm ơn mọi người<br><em>đã xem.</em></h2>
         <a class="button" href="#welcome">Về đầu album <span aria-hidden="true">↑</span></a>
         <p class="preview-note">Bản xem thử · Ảnh và câu chuyện minh họa</p>
       </section>

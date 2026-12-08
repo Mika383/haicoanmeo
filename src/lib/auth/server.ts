@@ -15,6 +15,7 @@ import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { after } from "next/server";
 import { getLocale } from "next-intl/server";
+import { cache } from "react";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { googleEmailSchema } from "@/lib/identity";
@@ -264,7 +265,7 @@ export async function handleGoogleCallback(request: Request) {
   }
 }
 
-export async function getOwnerSession() {
+export const getOwnerSession = cache(async () => {
   const authSession = await getAuth().api.getSession({
     headers: await headers(),
   });
@@ -275,7 +276,7 @@ export async function getOwnerSession() {
     return authSession;
   }
   return null;
-}
+});
 
 export async function requireOwner() {
   const session = await getOwnerSession();

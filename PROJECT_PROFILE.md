@@ -20,7 +20,11 @@ Gmail đã liên kết có thể được dùng cùng mật khẩu để đăng 
 
 Hồ sơ trong khu quản lý lưu tên, ngày sinh và giới tính. Tuổi được tính từ ngày sinh theo `Asia/Ho_Chi_Minh`. Mỗi Admin tự quản lý định danh, mật khẩu và liên kết Google của tài khoản mình. Khách có quyền xem kỷ niệm công khai.
 
+Mỗi Admin quản lý phần giới thiệu và quyền công khai từng trường của chính mình. Hai Admin cùng toàn quyền sửa ảnh, nội dung trang chủ, bộ đếm và kỷ niệm. Prisma lưu ngày yêu, các vị trí ảnh, hồ sơ giới thiệu, kỷ niệm và lịch sử chỉnh sửa. Cloudinary lưu ảnh theo chế độ xác thực. Route phân phối kiểm tra quyền từ vị trí sử dụng ảnh.
+
 Better Auth là thư viện xác thực được chọn. Server chịu trách nhiệm xác thực và phân quyền cho mọi thao tác quản lý kỷ niệm và ảnh.
+
+Gallery lưu album thông qua `GalleryAlbum` và `GalleryPhoto`, dùng chung `MediaAsset` và luồng Cloudinary với Timeline. Hai Admin đã hoàn tất đăng nhập lần đầu có thể quản lý tất cả album. Album mới là riêng tư. Khách xem được album công khai mà không cần tài khoản. Đường dẫn ảnh Gallery kiểm tra quyền trên album chứa ảnh ở mỗi yêu cầu.
 
 ## Giao diện
 
@@ -38,3 +42,7 @@ Better Auth là thư viện xác thực được chọn. Server chịu trách nh
 - Chỉnh sửa trên nhánh làm việc. Commit, push và triển khai theo yêu cầu của chủ dự án.
 
 [Kế hoạch phát triển đã duyệt](docs/plans/roadmap.md)
+
+[Kế hoạch trang chủ và quản lý kỷ niệm](docs/plans/homepage-production.md)
+
+[Kế hoạch Gallery](docs/plans/gallery.md)

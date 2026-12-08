@@ -25,7 +25,7 @@ export default async function RootLayout({
 
   return (
     <html lang={locale} data-site-theme="default" suppressHydrationWarning>
-      <body className="min-h-dvh antialiased">
+      <body className="flex min-h-dvh flex-col antialiased">
         <NextIntlClientProvider>
           <ThemeProvider>
             <SiteHeader />

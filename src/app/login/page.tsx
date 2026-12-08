@@ -17,10 +17,7 @@ export default async function LoginPage({
         : "/first-login",
     );
 
-  const [t, params] = await Promise.all([
-    getTranslations("auth"),
-    searchParams,
-  ]);
+  const [t, params] = await Promise.all([getTranslations("auth"), searchParams]);
   return (
     <AuthPanel title={t("signIn")}>
       {params.google === "error" && (

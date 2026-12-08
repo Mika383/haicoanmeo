@@ -53,6 +53,8 @@ let lenis;
 let bookTrigger;
 let desktopTimeline = false;
 let bookTravel;
+let letterScene;
+let clockScene;
 let activeIndex = 0;
 let activeMemory;
 let galleryIndex = 0;
@@ -114,10 +116,11 @@ document.fonts?.ready.then(drawRibbon);
 const horizontalDistance = () => Math.max(0, track.offsetWidth - viewport.clientWidth);
 
 function measureBook() {
+  const intro = Math.max(1500, stage.clientHeight * 2.18);
   const slide = desktopTimeline ? Math.max(720, horizontalDistance() * 1.12) : 0;
-  const turnStart = slide + (desktopTimeline ? 215 : 155);
-  const turnLength = Math.max(760, stage.clientHeight * 1.05);
-  return { slide, turnStart, turnLength, total: turnStart + turnLength + 100 };
+  const turnStart = intro + slide + (desktopTimeline ? 215 : 155);
+  const turnLength = Math.max(860, stage.clientHeight * 1.15);
+  return { intro, slide, turnStart, turnLength, total: turnStart + turnLength + 100 };
 }
 
 function showProgress(value) {
@@ -138,10 +141,20 @@ function goToY(y, immediate = false, duration = .82) {
   else window.scrollTo({ top: y, behavior: immediate || reducedMotion.matches ? 'instant' : 'smooth' });
 }
 
+function getChapterPosition(section) {
+  if (section === ending && bookTrigger) return bookTrigger.start + bookTravel.turnStart + bookTravel.turnLength * .65;
+  if (section === book && bookTrigger) return bookTrigger.start;
+  const letterPosition = letterScene?.positionFor(section);
+  if (letterPosition !== undefined) return letterPosition;
+  const clockPosition = clockScene?.positionFor(section);
+  if (clockPosition !== undefined) return clockPosition;
+  return section.getBoundingClientRect().top + window.scrollY;
+}
+
 function revealItem(index, immediate = false) {
   const ratio = clamp(index, 0, memories.length - 1) / (memories.length - 1);
   if (desktopTimeline && bookTrigger) {
-    goToY(bookTrigger.start + bookTravel.slide * ratio, immediate);
+    goToY(bookTrigger.start + bookTravel.intro + bookTravel.slide * ratio, immediate);
   } else {
     viewport.scrollTo({ left: horizontalDistance() * ratio, behavior: immediate || reducedMotion.matches ? 'instant' : 'smooth' });
   }
@@ -169,10 +182,8 @@ document.querySelectorAll('a[href^="#"]').forEach((link) => {
     const target = document.getElementById(link.hash.slice(1));
     if (!target) return;
     event.preventDefault();
-    const top = target.getBoundingClientRect().top + window.scrollY;
     if (target === ending && bookTrigger) goToY(bookTrigger.end - 2, false, 1.7);
-    else if (target === book && bookTrigger) goToY(bookTrigger.start);
-    else goToY(top);
+    else goToY(getChapterPosition(target));
   });
 });
 
@@ -224,6 +235,27 @@ memoryDialog.querySelector('[data-close]').addEventListener('click', () => memor
 memoryDialog.querySelector('[data-gallery-previous]').addEventListener('click', () => { galleryIndex -= 1; showGalleryPhoto(); });
 memoryDialog.querySelector('[data-gallery-next]').addEventListener('click', () => { galleryIndex += 1; showGalleryPhoto(); });
 
+function setupTimelineReveal(gsap) {
+  const rise = { autoAlpha: 0, y: 21 };
+  const settle = { autoAlpha: 1, y: 0 };
+
+  gsap.timeline({
+    scrollTrigger: { trigger: book, start: 'top 93%', end: 'top 0%', scrub: .74 },
+    defaults: { duration: .3, ease: 'power2.out' },
+  })
+    .fromTo('.timeline-heading > *', rise, { ...settle, stagger: .12 }, 0)
+    .fromTo(viewport, { autoAlpha: 0, y: 24 }, { ...settle, duration: .37 }, .45)
+    .fromTo('.timeline-controls', rise, settle, .68);
+}
+
+function usesNativeStoryWheel(deltaY) {
+  const y = window.scrollY;
+  const crossesAlbum = bookTrigger
+    && Math.max(y, y + deltaY) >= bookTrigger.start
+    && Math.min(y, y + deltaY) <= bookTrigger.start + bookTravel.intro;
+  return crossesAlbum || letterScene?.usesNativeWheel(deltaY) || clockScene?.usesNativeWheel(deltaY);
+}
+
 function setupMotion() {
   const { gsap, ScrollTrigger, Lenis } = window;
   if (!gsap || !ScrollTrigger) return;
@@ -239,48 +271,59 @@ function setupMotion() {
     desktopTimeline = conditions.wide && conditions.fitsBook;
     let updateScroll;
     if (conditions.wide && Lenis) {
-      lenis = new Lenis({ autoRaf: false, syncTouch: false, smoothWheel: true });
+      lenis = new Lenis({
+        autoRaf: false,
+        syncTouch: false,
+        smoothWheel: true,
+        virtualScroll: ({ deltaY, event }) => event.type !== 'wheel' || !usesNativeStoryWheel(deltaY),
+      });
       lenis.on('scroll', ScrollTrigger.update);
       updateScroll = (seconds) => lenis?.raf(seconds * 1000);
       gsap.ticker.add(updateScroll);
     }
 
-    gsap.timeline({ defaults: { duration: .78, ease: 'power3.out' } })
-      .from('.welcome-copy > *', { opacity: 0, y: 26, stagger: .105 }, .1)
-      .from('.cover-photo', { opacity: 0, y: 34, rotation: -2 }, .18);
-    gsap.utils.toArray('[data-reveal]').forEach((element) => {
-      gsap.from(element, {
-        y: 30, opacity: .28, duration: .75, ease: 'power3.out',
-        scrollTrigger: { trigger: element, start: 'top 88%', toggleActions: 'play none none reverse' },
-      });
-    });
+    const cleanOpening = conditions.fitsBook ? setupOpening(gsap, ScrollTrigger, goToY) : undefined;
+    letterScene = conditions.fitsBook ? setupLetterOpening(gsap, ScrollTrigger) : undefined;
+    const cleanProfiles = letterScene ? undefined : setupProfileReveals(gsap);
+    clockScene = setupClockScene(gsap, ScrollTrigger);
 
     let pageCurl;
+    let albumEntrance;
     if (conditions.fitsBook) {
       book.classList.add('cinematic');
       book.classList.toggle('desktop-story', desktopTimeline);
       hint.textContent = desktopTimeline ? 'Cuộn để xem các kỷ niệm' : 'Vuốt ngang để xem ảnh. Cuộn xuống để lật trang';
       ending.inert = true;
+      paper.inert = true;
+      albumEntrance = setupAlbumEntrance(gsap, stage, timelinePage);
       pageCurl = createPageCurl(stage, paper, timelinePage, viewport, ribbon);
       bookTravel = measureBook();
       let distance = horizontalDistance();
       const playhead = { progress: 0 };
       const moveTrack = gsap.quickSetter(track, 'x', 'px');
-      const setEndingOpacity = gsap.quickSetter(ending.querySelector('.ending-copy'), 'opacity');
       const easeTurn = gsap.parseEase('sine.inOut');
+      let entranceProgress = 0;
+      let turn = 0;
+
+      function renderEntrance(trigger, refresh = false) {
+        const progress = clamp(trigger.progress * bookTravel.total / bookTravel.intro, 0, 1);
+        if (!refresh && progress === entranceProgress) return;
+        entranceProgress = progress;
+        albumEntrance.render(progress);
+        paper.inert = progress < 1 || turn > 0;
+      }
 
       function renderBook() {
         const position = playhead.progress * bookTravel.total;
         if (desktopTimeline) {
-          const slide = clamp(position / bookTravel.slide, 0, 1);
+          const slide = clamp((position - bookTravel.intro) / bookTravel.slide, 0, 1);
           moveTrack(-distance * slide);
           showProgress(slide);
         }
 
-        const turn = clamp((position - bookTravel.turnStart) / bookTravel.turnLength, 0, 1);
+        turn = clamp((position - bookTravel.turnStart) / bookTravel.turnLength, 0, 1);
         pageCurl.render(easeTurn(turn));
-        setEndingOpacity(.42 + .58 * clamp((turn - .2) / .6, 0, 1));
-        paper.inert = turn > 0;
+        paper.inert = entranceProgress < 1 || turn > 0;
         ending.inert = turn < .94;
       }
 
@@ -290,23 +333,37 @@ function setupMotion() {
         end: () => {
           distance = horizontalDistance();
           bookTravel = measureBook();
+          albumEntrance.refresh();
           return `+=${bookTravel.total}`;
         },
-        animation, scrub: .6, anticipatePin: 1, onRefresh: renderBook,
+        animation, scrub: .84, anticipatePin: 1,
+        onUpdate: renderEntrance,
+        onRefresh(trigger) {
+          renderEntrance(trigger, true);
+          renderBook();
+        },
       });
       const refresh = () => ScrollTrigger.refresh();
       document.fonts?.ready.then(() => { if (bookTrigger) refresh(); });
       requestAnimationFrame(refresh);
+    } else {
+      setupTimelineReveal(gsap);
     }
 
     return () => {
+      cleanOpening?.();
+      letterScene?.cleanup();
+      letterScene = undefined;
+      cleanProfiles?.();
+      clockScene.cleanup();
+      clockScene = undefined;
       if (updateScroll) gsap.ticker.remove(updateScroll);
       lenis?.destroy();
       lenis = undefined;
       bookTrigger = undefined;
+      albumEntrance?.cleanup();
       pageCurl?.destroy();
       track.style.removeProperty('transform');
-      ending.querySelector('.ending-copy').style.removeProperty('opacity');
       desktopTimeline = false;
       paper.inert = false;
       ending.inert = false;
@@ -471,3 +528,4 @@ setupCounter();
 setupDrift();
 setupPhotoEditor();
 setupMotion();
+setupStoryIndex(getChapterPosition, goToY);

@@ -1,0 +1,595 @@
+"use client";
+
+import { useLocale, useTranslations } from "next-intl";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactNode,
+} from "react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { localCalendarDate } from "@/lib/profile/fields";
+import type { StoryApiResponse } from "@/lib/story/api";
+import {
+  calendarDate,
+  elapsedCalendar,
+  type HomeCopySlot,
+  type HomeImageSlot,
+  type MemoryDetail,
+  type ProfileCard,
+  type StoryPhoto,
+  type TimelinePage,
+} from "@/lib/story/fields";
+import { AlbumRoom } from "./album-room";
+import {
+  CounterChapter,
+  LetterChapter,
+  OpeningChapter,
+  Photo,
+} from "./chapters";
+import { mountStoryMotion } from "./motion/runtime";
+
+type Props = {
+  start: string;
+  today: string;
+  photos: Partial<Record<HomeImageSlot, StoryPhoto>>;
+  copy: Partial<Record<HomeCopySlot, string>>;
+  people: ProfileCard[];
+  timeline: TimelinePage;
+  navbar: ReactNode;
+};
+
+export function StoryHomepage({
+  start,
+  today,
+  photos,
+  copy,
+  people,
+  timeline,
+  navbar,
+}: Props) {
+  const t = useTranslations("story");
+  const locale = useLocale();
+  const root = useRef<HTMLDivElement>(null);
+  const motion = useRef<ReturnType<typeof mountStoryMotion>>(null);
+  const focus = useRef<HTMLElement | null>(null);
+  const detailRequest = useRef<AbortController | null>(null);
+  const [displayDate, setDisplayDate] = useState(today);
+  const [page, setPage] = useState(timeline);
+  const [cursor, setCursor] = useState<string | null>(null);
+  const [back, setBack] = useState<(string | null)[]>([]);
+  const [loadingPage, setLoadingPage] = useState(false);
+  const [pageError, setPageError] = useState(false);
+  const [person, setPerson] = useState<ProfileCard | null>(null);
+  const [memory, setMemory] = useState<MemoryDetail | null>(null);
+  const [memoryTitle, setMemoryTitle] = useState<string | null>(null);
+  const [detailError, setDetailError] = useState(false);
+  const [photoIndex, setPhotoIndex] = useState(0);
+
+  const heading = (key: HomeCopySlot) => copy[key] || t(key);
+  const one: ProfileCard = people.find(
+    (profile) => profile.slot === "FIRST",
+  ) ?? {
+    slot: "FIRST",
+    name: t("ownerOne"),
+    intro: "",
+    portrait: null,
+    details: {},
+    photos: [],
+  };
+  const two: ProfileCard = people.find(
+    (profile) => profile.slot === "SECOND",
+  ) ?? {
+    slot: "SECOND",
+    name: t("ownerTwo"),
+    intro: "",
+    portrait: null,
+    details: {},
+    photos: [],
+  };
+  const names = (
+    <>
+      {one.name} <span aria-hidden="true">♡</span> {two.name}
+    </>
+  );
+  const logos = {
+    icon: photos.logoIcon?.url ?? "/brand/logo-icon.webp",
+    full: photos.logoFull?.url ?? "/brand/logo-full.webp",
+  };
+  const style = {
+    "--story-logo": `url("${logos.full}")`,
+    ...(photos.motif ? { "--story-motif": `url("${photos.motif.url}")` } : {}),
+    ...(photos.ending
+      ? { "--story-ending": `url("${photos.ending.url}")` }
+      : {}),
+  } as CSSProperties;
+  const formatted = new Intl.DateTimeFormat(locale, {
+    dateStyle: "medium",
+    timeZone: "UTC",
+  });
+  const count = start ? elapsedCalendar(start, displayDate) : null;
+  const chapters = [
+    ["welcome", t("openAlbum")],
+    ["about-us", t("aboutLink")],
+    ["introductions", one.name],
+    ["hai", two.name],
+    ["counter", t("relationshipDate")],
+    ["timeline", t("memories")],
+    ["ending", t("endingLink")],
+    ["thanks", t("thanksLink")],
+  ];
+  const scrollLabel = t("scrollMemories");
+  const swipeLabel = t("swipeMemories");
+  const playLabel = t("playBackground");
+  const pauseLabel = t("pauseBackground");
+
+  useEffect(() => {
+    if (!root.current) return;
+    const element = root.current;
+    element.removeAttribute("data-motion-pending");
+    const mounted = mountStoryMotion(element, {
+      scroll: scrollLabel,
+      swipe: swipeLabel,
+      play: playLabel,
+      pause: pauseLabel,
+    });
+    motion.current = mounted;
+    return () => {
+      mounted.destroy();
+      motion.current = null;
+      detailRequest.current?.abort();
+    };
+  }, [scrollLabel, swipeLabel, playLabel, pauseLabel]);
+
+  useEffect(() => {
+    const ticker = window.setInterval(
+      () => setDisplayDate(localCalendarDate()),
+      60_000,
+    );
+    return () => window.clearInterval(ticker);
+  }, []);
+
+  useEffect(() => {
+    motion.current?.updateMemories();
+  }, [page]);
+
+  async function movePage(direction: "back" | "next") {
+    if (
+      loadingPage ||
+      (direction === "next" && !page.nextCursor) ||
+      (direction === "back" && !back.length)
+    )
+      return;
+    const target =
+      direction === "next" ? page.nextCursor : (back.at(-1) ?? null);
+    setLoadingPage(true);
+    setPageError(false);
+    try {
+      const response = await fetch(
+        `/api/v1/story/memories${target ? `?cursor=${encodeURIComponent(target)}` : ""}`,
+        { cache: "no-store" },
+      );
+      if (!response.ok) throw new Error("Memory list unavailable");
+      const { data: result }: StoryApiResponse<TimelinePage> =
+        await response.json();
+      if (!result) throw new Error("Memory list unavailable");
+      setBack(direction === "next" ? [...back, cursor] : back.slice(0, -1));
+      setCursor(target);
+      setPage(result);
+    } catch {
+      setPageError(true);
+    } finally {
+      setLoadingPage(false);
+    }
+  }
+
+  async function openMemory(id: string, title: string, button: HTMLElement) {
+    detailRequest.current?.abort();
+    const request = new AbortController();
+    detailRequest.current = request;
+    focus.current = button;
+    setMemory(null);
+    setPhotoIndex(0);
+    setDetailError(false);
+    setMemoryTitle(title);
+    try {
+      const response = await fetch(`/api/v1/story/memories/${id}`, {
+        signal: request.signal,
+        cache: "no-store",
+      });
+      if (!response.ok) throw new Error("Memory unavailable");
+      const { data }: StoryApiResponse<MemoryDetail> = await response.json();
+      if (!data) throw new Error("Memory unavailable");
+      if (!request.signal.aborted) setMemory(data);
+    } catch {
+      if (!request.signal.aborted) setDetailError(true);
+    }
+  }
+
+  function restoreFocus(event: Event) {
+    if (focus.current?.isConnected) {
+      event.preventDefault();
+      focus.current.focus({ preventScroll: true });
+    }
+  }
+
+  function profileValue(field: string, value: string) {
+    if (field === "dateOfBirth") return formatted.format(calendarDate(value));
+    if (field === "gender")
+      return t(
+        value === "FEMALE" ? "female" : value === "MALE" ? "male" : "other",
+      );
+    if (field === "zodiac") return t(value);
+    return value;
+  }
+
+  return (
+    <div className="story-app" ref={root} style={style} data-motion-pending>
+      <noscript>
+        <style>
+          {
+            ".story-app[data-motion-pending] .opening-blind { display: none !important; }"
+          }
+        </style>
+      </noscript>
+      <aside className="story-index" aria-label={t("index")}>
+        <div
+          className="story-scrollbar"
+          role="scrollbar"
+          tabIndex={0}
+          aria-label={t("index")}
+          aria-controls="story-main"
+          aria-valuemin={0}
+          aria-valuemax={100}
+          aria-valuenow={0}
+          aria-orientation="vertical"
+        >
+          <div className="story-scrollbar-track" aria-hidden="true" />
+          <div className="story-scrollbar-thumb" aria-hidden="true" />
+        </div>
+        <nav className="story-index-chapters" aria-label={t("index")}>
+          <ol className="story-index-list">
+            {chapters.map(([id, title], index) => (
+              <li key={id}>
+                <a
+                  href={`#${id}`}
+                  aria-current={index === 0 ? "location" : undefined}
+                >
+                  {title}
+                </a>
+              </li>
+            ))}
+          </ol>
+        </nav>
+      </aside>
+      <main id="story-main">
+        <OpeningChapter
+          heading={heading}
+          names={names}
+          logo={logos.full}
+          cover={photos.cover}
+          navbar={navbar}
+        />
+        <LetterChapter
+          heading={heading}
+          names={names}
+          logo={logos.icon}
+          one={one}
+          two={two}
+          onProfile={(profile) => {
+            focus.current =
+              document.activeElement instanceof HTMLElement
+                ? document.activeElement
+                : null;
+            setPerson(profile);
+          }}
+        />
+        <CounterChapter
+          heading={heading}
+          polaroids={[photos.polaroid1, photos.polaroid2, photos.polaroid3]}
+        >
+          {count ? (
+            <>
+              <dl className="counter-values">
+                {(["days", "months", "years"] as const).map((unit) => (
+                  <div key={unit}>
+                    <dt>{t(unit)}</dt>
+                    <dd>{count[unit]}</dd>
+                  </div>
+                ))}
+              </dl>
+              <p className="date-note">
+                {t("since")}{" "}
+                <time dateTime={start}>
+                  {formatted.format(calendarDate(start))}
+                </time>
+              </p>
+            </>
+          ) : (
+            <p className="date-note">{t("counterEmpty")}</p>
+          )}
+        </CounterChapter>
+        <section
+          className="book"
+          id="timeline"
+          aria-labelledby="timeline-title"
+        >
+          <div className="book-stage">
+            <AlbumRoom
+              logo={logos.full}
+              coverTitle={t("timelineCover")}
+              openHint={t("scrollToOpen")}
+            />
+            <div className="book-paper">
+              <div className="timeline-page">
+                <div className="timeline-heading content-width">
+                  <p className="eyebrow">{t("timelineEyebrow")}</p>
+                  <h2 id="timeline-title">
+                    {heading("timeline")} <em>{heading("timelineAccent")}</em>
+                  </h2>
+                  <p className="timeline-hint" data-scroll-hint>
+                    {swipeLabel}
+                  </p>
+                  {page.items.length === 0 && (
+                    <p className="memory-empty">{t("noMemories")}</p>
+                  )}
+                </div>
+                <div className="timeline-viewport" aria-label={t("memories")}>
+                  <div className="timeline-track">
+                    <canvas
+                      className="ribbon"
+                      aria-hidden="true"
+                      hidden={!page.items.length}
+                    />
+                    <ol data-memories>
+                      {page.items.map((entry, index) => (
+                        <li key={entry.id}>
+                          <button
+                            type="button"
+                            className="memory-card"
+                            data-memory={index}
+                            aria-haspopup="dialog"
+                            onClick={(event) =>
+                              void openMemory(
+                                entry.id,
+                                entry.title,
+                                event.currentTarget,
+                              )
+                            }
+                          >
+                            <Photo
+                              photo={entry.cover}
+                              width={360}
+                              height={255}
+                            />
+                            <span className="memory-card-body">
+                              <time dateTime={entry.date}>
+                                {formatted.format(calendarDate(entry.date))}
+                              </time>
+                              <span className="memory-card-title">
+                                {entry.title}
+                              </span>
+                              <span className="memory-card-summary">
+                                {entry.summary}
+                              </span>
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
+                </div>
+                <div className="timeline-controls content-width">
+                  <div className="progress-group">
+                    <span data-current>{page.items.length ? "01" : "00"}</span>
+                    <div className="timeline-progress" aria-hidden="true">
+                      <span />
+                    </div>
+                    <span>{String(page.items.length).padStart(2, "0")}</span>
+                  </div>
+                  <div className="timeline-buttons">
+                    <button
+                      type="button"
+                      className="arrow-button"
+                      data-previous
+                      aria-label={t("previous")}
+                      disabled
+                    >
+                      ←
+                    </button>
+                    <button
+                      type="button"
+                      className="arrow-button"
+                      data-next
+                      aria-label={t("next")}
+                      disabled={page.items.length < 2}
+                    >
+                      →
+                    </button>
+                    <a className="button turn-button" href="#ending" data-turn>
+                      {t("turnPage")} <span aria-hidden="true">↗</span>
+                    </a>
+                  </div>
+                  <div className="story-pagination">
+                    {back.length > 0 && (
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={loadingPage}
+                        onClick={() => void movePage("back")}
+                      >
+                        {t("previous")}
+                      </button>
+                    )}
+                    {page.nextCursor && (
+                      <button
+                        type="button"
+                        className="button"
+                        disabled={loadingPage}
+                        onClick={() => void movePage("next")}
+                      >
+                        {t(loadingPage ? "loading" : "more")}
+                      </button>
+                    )}
+                    {pageError && <span role="alert">{t("loadFailed")}</span>}
+                  </div>
+                </div>
+              </div>
+            </div>
+            <section
+              className="ending chapter"
+              id="ending"
+              aria-labelledby="ending-title"
+            >
+              <div className="ending-copy">
+                <h2 id="ending-title">
+                  {heading("ending")}
+                  <br />
+                  <em>{heading("endingAccent")}</em>
+                </h2>
+                <p>{heading("endingNote")}</p>
+                <p>{names}</p>
+              </div>
+            </section>
+          </div>
+        </section>
+        <section
+          className="thanks chapter"
+          id="thanks"
+          aria-labelledby="thanks-title"
+        >
+          <img src={logos.icon} width={96} height={80} loading="lazy" alt="" />
+          <h2 id="thanks-title">
+            {heading("thanks")}
+            <br />
+            <em>{heading("thanksAccent")}</em>
+          </h2>
+          <p>{heading("thanksNote")}</p>
+          <a className="button" href="#welcome">
+            {t("home")} <span aria-hidden="true">↑</span>
+          </a>
+        </section>
+      </main>
+      <Dialog
+        open={Boolean(person)}
+        onOpenChange={(open) => {
+          if (!open) setPerson(null);
+        }}
+      >
+        <DialogContent
+          className="max-h-[90dvh] overflow-auto sm:max-w-2xl"
+          onCloseAutoFocus={restoreFocus}
+        >
+          <DialogTitle>{person?.name ?? t("profile")}</DialogTitle>
+          <DialogDescription className={person?.intro ? undefined : "sr-only"}>
+            {person?.intro || t("openProfile")}
+          </DialogDescription>
+          {person && (
+            <>
+              {Object.keys(person.details).length ? (
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {Object.entries(person.details).map(([field, value]) => (
+                    <div key={field}>
+                      <dt className="text-xs text-muted-foreground">
+                        {t(field)}
+                      </dt>
+                      <dd className="break-words">
+                        {profileValue(field, value)}
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              ) : (
+                person.photos.length === 0 && (
+                  <p className="text-muted-foreground">{t("privateProfile")}</p>
+                )
+              )}
+              <div className="grid gap-3 sm:grid-cols-2">
+                {person.photos.map((photo) => (
+                  <img
+                    key={photo.id}
+                    src={photo.url}
+                    alt={photo.alt}
+                    className="max-h-[45dvh] w-full rounded-lg object-contain"
+                  />
+                ))}
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={memoryTitle !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            detailRequest.current?.abort();
+            setMemoryTitle(null);
+          }
+        }}
+      >
+        <DialogContent
+          className="max-h-[90dvh] overflow-auto sm:max-w-3xl"
+          onCloseAutoFocus={restoreFocus}
+        >
+          <DialogTitle>{memory?.title ?? memoryTitle}</DialogTitle>
+          <DialogDescription
+            className={memory?.summary ? undefined : "sr-only"}
+          >
+            {memory?.summary || t("memories")}
+          </DialogDescription>
+          {memory ? (
+            <div className="grid gap-3">
+              <p className="text-muted-foreground">
+                <time dateTime={memory.date}>
+                  {formatted.format(calendarDate(memory.date))}
+                </time>
+                {memory.location && <> · {memory.location}</>}
+              </p>
+              {memory.photos[photoIndex] && (
+                <img
+                  src={memory.photos[photoIndex].url}
+                  alt={memory.photos[photoIndex].alt}
+                  className="max-h-[45dvh] w-full rounded-lg bg-muted object-contain"
+                />
+              )}
+              {memory.photos.length > 1 && (
+                <div className="flex items-center justify-center gap-3">
+                  <button
+                    type="button"
+                    className="rounded border px-3 py-1"
+                    onClick={() => setPhotoIndex(photoIndex - 1)}
+                    disabled={photoIndex === 0}
+                  >
+                    {t("previous")}
+                  </button>
+                  <span aria-live="polite">
+                    {photoIndex + 1} / {memory.photos.length}
+                  </span>
+                  <button
+                    type="button"
+                    className="rounded border px-3 py-1"
+                    onClick={() => setPhotoIndex(photoIndex + 1)}
+                    disabled={photoIndex === memory.photos.length - 1}
+                  >
+                    {t("next")}
+                  </button>
+                </div>
+              )}
+              <p className="whitespace-pre-wrap">{memory.body}</p>
+            </div>
+          ) : (
+            <p role={detailError ? "alert" : "status"}>
+              {t(detailError ? "loadDetailFailed" : "loading")}
+            </p>
+          )}
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}

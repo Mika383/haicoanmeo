@@ -1,0 +1,56 @@
+.page {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-width: 0;
+  padding: clamp(24px, 5vh, 56px) 20px clamp(32px, 8vh, 88px);
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+}
+
+.page::before {
+  position: absolute;
+  z-index: -1;
+  inset: 0;
+  content: '';
+  pointer-events: none;
+  background: var(--primary);
+  opacity: .12;
+  mask: url('/story/story-icons.webp') center / 400px auto repeat;
+}
+
+.panel {
+  display: grid;
+  width: min(100%, 28rem);
+  gap: 24px;
+  padding: clamp(24px, 6vw, 40px);
+  border: 1px solid var(--border);
+  border-radius: calc(var(--radius) * 2.6);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 12px 36px var(--glass-shadow);
+}
+
+.title {
+  font-family: Literata, Georgia, serif;
+  font-size: 1.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  letter-spacing: -.025em;
+}
+
+.panel input,
+.panel button[type='submit'] {
+  min-height: 44px;
+}
+
+.panel button[type='submit'] {
+  border-radius: 100px;
+}
+
+@media (forced-colors: active) {
+  .page::before {
+    display: none;
+  }
+}

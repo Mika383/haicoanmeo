@@ -98,5 +98,6 @@ export async function saveProfile(
   }
 
   revalidatePath("/manage/security");
+  revalidatePath("/");
   return { status: "changed", saved: { ...values.data, version: version + 1 } };
 }

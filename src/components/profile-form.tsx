@@ -39,7 +39,7 @@ export function ProfileForm({
   const [saveConfirmation, setSaveConfirmation] = useState<ProfileState | null>(
     null,
   );
-  const [leaving, setLeaving] = useState<string | null>(null);
+  const [leaving, setLeaving] = useState<string | HTMLFormElement | null>(null);
   const form = useRef<HTMLFormElement>(null);
   const allowLeave = useRef(false);
   const saved = state.saved ?? initial;
@@ -95,11 +95,25 @@ export function ProfileForm({
       event.stopPropagation();
       setLeaving(destination.pathname + destination.search + destination.hash);
     }
+    function interceptSignOut(event: SubmitEvent) {
+      const target = event.target;
+      if (
+        allowLeave.current ||
+        event.defaultPrevented ||
+        !(target instanceof HTMLFormElement) ||
+        !target.hasAttribute("data-site-sign-out")
+      )
+        return;
+      event.preventDefault();
+      setLeaving(target);
+    }
     window.addEventListener("beforeunload", beforeUnload);
     document.addEventListener("click", interceptLink, true);
+    document.addEventListener("submit", interceptSignOut, true);
     return () => {
       window.removeEventListener("beforeunload", beforeUnload);
       document.removeEventListener("click", interceptLink, true);
+      document.removeEventListener("submit", interceptSignOut, true);
     };
   }, [dirty]);
 
@@ -293,7 +307,8 @@ export function ProfileForm({
               onClick={() => {
                 if (!leaving) return;
                 allowLeave.current = true;
-                router.push(leaving);
+                if (typeof leaving === "string") router.push(leaving);
+                else leaving.requestSubmit();
               }}
             >
               {t("discard")}

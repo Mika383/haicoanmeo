@@ -238,8 +238,10 @@ export async function changePassword(
     return authFailure("change-password", error);
   }
 
-  if (session.user.mustChangePassword !== false)
+  if (session.user.mustChangePassword !== false) {
+    revalidatePath("/", "layout");
     redirect("/manage/security?welcome=1");
+  }
   return changed;
 }
 

@@ -1,0 +1,533 @@
+import gsap from "gsap";
+import { ScrollTrigger } from "gsap/ScrollTrigger";
+import Lenis from "lenis";
+import { setupAlbumEntrance } from "./album-entrance.js";
+import { setupClockScene } from "./clock.js";
+import { setupStoryIndex } from "./index-rail.js";
+import { setupLetterOpening } from "./letter.js";
+import { setupOpening, setupProfileReveals } from "./opening.js";
+import { createPageCurl } from "./page-turn.js";
+
+const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
+let initialNavigationHandled = false;
+
+export function mountStoryMotion(root, words) {
+  gsap.registerPlugin(ScrollTrigger);
+  const [navigation] = performance.getEntriesByType("navigation");
+  const restartAtTop =
+    !initialNavigationHandled &&
+    navigation?.type === "reload" &&
+    new URL(navigation.name).pathname === window.location.pathname;
+  initialNavigationHandled = true;
+
+  if (restartAtTop) {
+    const { pathname, search, hash } = window.location;
+    if (hash) history.replaceState(history.state, "", pathname + search);
+
+    // Keep the browser from restoring the previous position during startup.
+    if (!navigation.loadEventEnd) {
+      const restoreMode = history.scrollRestoration;
+      ScrollTrigger.clearScrollMemory("manual");
+      window.addEventListener(
+        "pageshow",
+        () => {
+          requestAnimationFrame(() => ScrollTrigger.clearScrollMemory(restoreMode));
+        },
+        { once: true },
+      );
+    }
+    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
+  }
+
+  const events = new AbortController();
+  const signal = events.signal;
+  const book = root.querySelector(".book");
+  const stage = book.querySelector(".book-stage");
+  const paper = book.querySelector(".book-paper");
+  const timelinePage = paper.querySelector(".timeline-page");
+  const ending = book.querySelector(".ending");
+  const viewport = book.querySelector(".timeline-viewport");
+  const track = book.querySelector(".timeline-track");
+  const ribbon = track.querySelector("canvas");
+  const memoryList = track.querySelector("[data-memories]");
+  const previousButton = book.querySelector("[data-previous]");
+  const nextButton = book.querySelector("[data-next]");
+  const turnLink = book.querySelector("[data-turn]");
+  const currentLabel = book.querySelector("[data-current]");
+  const progress = book.querySelector(".timeline-progress");
+  const hint = book.querySelector("[data-scroll-hint]");
+  const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+  const horizontalDistance = () =>
+    Math.max(0, track.offsetWidth - viewport.clientWidth);
+  let lenis, bookTrigger, bookTravel, letterScene, clockScene;
+  let desktopTimeline = false;
+  let activeIndex = 0;
+  let memoryCount = memoryList.children.length;
+
+  function goToY(y, immediate = false, duration = 0.82) {
+    if (lenis) lenis.scrollTo(y, { immediate, duration });
+    else
+      window.scrollTo({
+        top: y,
+        behavior: immediate || reduce.matches ? "instant" : "smooth",
+      });
+  }
+
+  function chapterPosition(section) {
+    if (section === ending && bookTrigger)
+      return (
+        bookTrigger.start + bookTravel.turnStart + bookTravel.turnLength * 0.65
+      );
+    if (section === book && bookTrigger) return bookTrigger.start;
+    return (
+      letterScene?.positionFor(section) ??
+      clockScene?.positionFor(section) ??
+      section.getBoundingClientRect().top + window.scrollY
+    );
+  }
+
+  function showProgress(value) {
+    const ratio = clamp(value, 0, 1);
+    activeIndex = Math.round(ratio * Math.max(0, memoryCount - 1));
+    const label = String(memoryCount ? activeIndex + 1 : 0).padStart(2, "0");
+    if (currentLabel.textContent !== label) currentLabel.textContent = label;
+    progress.style.setProperty(
+      "--progress",
+      memoryCount ? (activeIndex + 1) / memoryCount : 0,
+    );
+    previousButton.disabled = activeIndex === 0;
+    nextButton.disabled = activeIndex >= memoryCount - 1;
+    turnLink.hidden = ratio < 0.985 && horizontalDistance() > 1;
+  }
+
+  function revealItem(index, immediate = false) {
+    const ratio = clamp(index / Math.max(1, memoryCount - 1), 0, 1);
+    if (desktopTimeline && bookTrigger)
+      goToY(
+        bookTrigger.start + bookTravel.intro + bookTravel.slide * ratio,
+        immediate,
+      );
+    else
+      viewport.scrollTo({
+        left: horizontalDistance() * ratio,
+        behavior: immediate || reduce.matches ? "instant" : "smooth",
+      });
+  }
+
+  function drawRibbon() {
+    const width = track.offsetWidth;
+    const height = ribbon.clientHeight;
+    if (!width || !height || !memoryCount) return;
+    const scale = Math.min(devicePixelRatio || 1, 2, 8192 / width);
+    ribbon.width = Math.round(width * scale);
+    ribbon.height = Math.round(height * scale);
+    const context = ribbon.getContext("2d");
+    if (!context) return;
+    context.scale(scale, scale);
+    const knots = [
+      [-18, 106],
+      ...Array.from(memoryList.children, (card) => [
+        card.offsetLeft + card.offsetWidth / 2,
+        card.offsetTop + 40,
+      ]),
+      [width + 20, 120],
+    ];
+    const color = getComputedStyle(root).getPropertyValue("--ribbon").trim();
+    for (const [offset, thickness, paint] of [
+      [2, 10, "#4e283c26"],
+      [0, 8, color],
+      [-2, 1, "#fff8efbc"],
+    ]) {
+      context.beginPath();
+      context.moveTo(knots[0][0], knots[0][1] + offset);
+      for (let index = 1; index < knots.length; index += 1) {
+        const [x1, y1] = knots[index - 1];
+        const [x2, y2] = knots[index];
+        const span = x2 - x1;
+        context.bezierCurveTo(
+          x1 + span * 0.52,
+          y1 + 118 + offset,
+          x2 - span * 0.48,
+          y2 + 111 + offset,
+          x2,
+          y2 + offset,
+        );
+      }
+      context.lineWidth = thickness;
+      context.strokeStyle = paint;
+      context.stroke();
+    }
+  }
+
+  const sizes = new ResizeObserver(drawRibbon);
+  sizes.observe(track);
+  previousButton.addEventListener("click", () => revealItem(activeIndex - 1), {
+    signal,
+  });
+  nextButton.addEventListener("click", () => revealItem(activeIndex + 1), {
+    signal,
+  });
+  viewport.addEventListener(
+    "scroll",
+    () => {
+      if (!desktopTimeline)
+        showProgress(viewport.scrollLeft / (horizontalDistance() || 1));
+    },
+    { passive: true, signal },
+  );
+  memoryList.addEventListener(
+    "focusin",
+    (event) => {
+      const card = event.target.closest("[data-memory]");
+      if (!card || !desktopTimeline) return;
+      const frame = viewport.getBoundingClientRect();
+      const bounds = card.getBoundingClientRect();
+      if (bounds.left < frame.left || bounds.right > frame.right)
+        revealItem(Number(card.dataset.memory), true);
+    },
+    { signal },
+  );
+  root.addEventListener(
+    "click",
+    (event) => {
+      const link =
+        event.target instanceof Element && event.target.closest('a[href^="#"]');
+      if (
+        !link ||
+        event.metaKey ||
+        event.ctrlKey ||
+        event.altKey ||
+        event.shiftKey
+      )
+        return;
+      const target = root.querySelector(link.hash);
+      if (!target) return;
+      event.preventDefault();
+      if (target === ending && bookTrigger)
+        goToY(bookTrigger.end - 2, false, 1.7);
+      else goToY(chapterPosition(target));
+    },
+    { signal },
+  );
+
+  const motion = gsap.matchMedia(root);
+  motion.add(
+    {
+      animate: "(prefers-reduced-motion: no-preference)",
+      wide: "(min-width: 781px) and (pointer: fine)",
+      tall: "(min-height: 590px)",
+    },
+    ({ conditions }) => {
+      if (!conditions.animate) return;
+      desktopTimeline = conditions.wide && conditions.tall;
+      let tick;
+      if (conditions.wide) {
+        lenis = new Lenis({
+          autoRaf: false,
+          syncTouch: false,
+          smoothWheel: true,
+          virtualScroll: ({ deltaY, event }) => {
+            if (
+              event.target instanceof Element &&
+              event.target.closest('[role="dialog"]')
+            )
+              return false;
+            if (event.type !== "wheel") return true;
+            const y = window.scrollY;
+            const intro =
+              bookTrigger &&
+              Math.max(y, y + deltaY) >= bookTrigger.start &&
+              Math.min(y, y + deltaY) <= bookTrigger.start + bookTravel.intro;
+            return !(
+              intro ||
+              letterScene?.usesNativeWheel(deltaY) ||
+              clockScene?.usesNativeWheel(deltaY)
+            );
+          },
+        });
+        lenis.on("scroll", ScrollTrigger.update);
+        tick = (seconds) => lenis?.raf(seconds * 1000);
+        gsap.ticker.add(tick);
+      }
+      const cleanOpening = conditions.tall
+        ? setupOpening(root, gsap, ScrollTrigger, goToY)
+        : undefined;
+      letterScene = conditions.tall
+        ? setupLetterOpening(root, gsap, ScrollTrigger)
+        : undefined;
+      const cleanProfiles = letterScene
+        ? undefined
+        : setupProfileReveals(root, gsap);
+      clockScene = setupClockScene(root, gsap, ScrollTrigger);
+      let pageCurl, album;
+
+      if (conditions.tall) {
+        book.classList.add("cinematic");
+        book.classList.toggle("desktop-story", desktopTimeline);
+        hint.textContent = desktopTimeline ? words.scroll : words.swipe;
+        paper.inert = true;
+        ending.inert = true;
+        album = setupAlbumEntrance(gsap, stage, timelinePage);
+        pageCurl = createPageCurl(stage, paper, timelinePage, viewport, ribbon);
+        let distance = 0;
+        let entrance = 0;
+        let turn = 0;
+        const playhead = { progress: 0 };
+        const moveTrack = gsap.quickSetter(track, "x", "px");
+        const easeTurn = gsap.parseEase("sine.inOut");
+        function measure() {
+          distance = horizontalDistance();
+          const intro = Math.max(1500, stage.clientHeight * 2.18);
+          const slide =
+            desktopTimeline && distance > 1
+              ? Math.max(650, distance * 1.12)
+              : 0;
+          const turnStart = intro + slide + (desktopTimeline ? 215 : 155);
+          const turnLength = Math.max(860, stage.clientHeight * 1.15);
+          bookTravel = {
+            intro,
+            slide,
+            turnStart,
+            turnLength,
+            total: turnStart + turnLength + 100,
+          };
+          album.refresh();
+        }
+        measure();
+        function renderEntrance(trigger, refresh = false) {
+          const next = clamp(
+            (trigger.progress * bookTravel.total) / bookTravel.intro,
+            0,
+            1,
+          );
+          if (refresh || next !== entrance) album.render(next);
+          entrance = next;
+          paper.inert = entrance < 1 || turn > 0;
+        }
+        function renderBook() {
+          const position = playhead.progress * bookTravel.total;
+          if (desktopTimeline) {
+            const slide = clamp(
+              (position - bookTravel.intro) / (bookTravel.slide || 1),
+              0,
+              1,
+            );
+            moveTrack(-distance * slide);
+            showProgress(slide);
+          }
+          turn = clamp(
+            (position - bookTravel.turnStart) / bookTravel.turnLength,
+            0,
+            1,
+          );
+          pageCurl.render(easeTurn(turn));
+          paper.inert = entrance < 1 || turn > 0;
+          ending.inert = turn < 0.94;
+        }
+        const animation = gsap.to(playhead, {
+          progress: 1,
+          ease: "none",
+          onUpdate: renderBook,
+        });
+        bookTrigger = ScrollTrigger.create({
+          trigger: book,
+          pin: stage,
+          start: "top top",
+          end: () => {
+            measure();
+            return `+=${bookTravel.total}`;
+          },
+          animation,
+          scrub: 0.84,
+          anticipatePin: 1,
+          onUpdate: renderEntrance,
+          onRefresh(trigger) {
+            renderEntrance(trigger, true);
+            renderBook();
+          },
+        });
+      }
+
+      return () => {
+        cleanOpening?.();
+        cleanProfiles?.();
+        letterScene?.cleanup();
+        clockScene?.cleanup();
+        letterScene = undefined;
+        clockScene = undefined;
+        if (tick) gsap.ticker.remove(tick);
+        lenis?.destroy();
+        lenis = undefined;
+        bookTrigger = undefined;
+        album?.cleanup();
+        pageCurl?.destroy();
+        track.style.removeProperty("transform");
+        desktopTimeline = false;
+        paper.inert = false;
+        ending.inert = false;
+        book.classList.remove("cinematic", "desktop-story");
+        hint.textContent = words.swipe;
+      };
+    },
+  );
+
+  const cleanIndex = setupStoryIndex(
+    root,
+    ScrollTrigger,
+    chapterPosition,
+    goToY,
+  );
+  const cleanDrift = setupDrift(root, reduce, words, signal);
+  const initialFrame = requestAnimationFrame(() => {
+    if (restartAtTop) goToY(0, true);
+    drawRibbon();
+    ScrollTrigger.refresh();
+    showProgress(0);
+
+    const chapter = document.getElementById(window.location.hash.slice(1));
+    if (chapter && root.contains(chapter)) goToY(chapterPosition(chapter), true);
+  });
+  document.fonts?.ready.then(() => {
+    if (!signal.aborted) {
+      drawRibbon();
+      ScrollTrigger.refresh();
+    }
+  });
+
+  return {
+    updateMemories() {
+      memoryCount = memoryList.children.length;
+      viewport.scrollLeft = 0;
+      const inside =
+        bookTrigger &&
+        window.scrollY >= bookTrigger.start + bookTravel.intro &&
+        window.scrollY <= bookTrigger.end;
+      drawRibbon();
+      ScrollTrigger.refresh();
+      if (inside)
+        goToY(Math.ceil(bookTrigger.start + bookTravel.intro + 1), true);
+      showProgress(0);
+    },
+    destroy() {
+      events.abort();
+      cancelAnimationFrame(initialFrame);
+      sizes.disconnect();
+      cleanDrift();
+      cleanIndex();
+      motion.revert();
+    },
+  };
+}
+
+function setupDrift(root, reduce, words, signal) {
+  const layer = root.querySelector(".drift-layer");
+  const toggle = root.querySelector("[data-motion-toggle]");
+  const seeds = [
+    [0.08, 0.2, -30, 24],
+    [0.94, 0.13, 32, 22],
+    [0.05, 0.63, -29, -22],
+    [0.95, 0.71, 35, -24],
+    [0.18, 0.88, 30, 24],
+    [0.87, 0.49, -26, 23],
+    [0.82, 0.29, 22, -28],
+  ];
+  const items = [...layer.children].map((element, index) => ({
+    element,
+    seed: seeds[index],
+    x: null,
+    y: null,
+    vx: seeds[index][2],
+    vy: seeds[index][3],
+  }));
+  let paused = false;
+  let visible = false;
+  let recent = 0;
+  let frame = 0;
+  let bounds;
+
+  function fit() {
+    const rect = layer.getBoundingClientRect();
+    const minimumY = clamp(-rect.top, 0, rect.height);
+    bounds = {
+      x: Math.max(0, rect.width - 28),
+      min: minimumY,
+      max: clamp(
+        window.innerHeight - rect.top - 28,
+        minimumY,
+        Math.max(minimumY, rect.height - 28),
+      ),
+    };
+    for (const item of items) {
+      item.x = clamp(item.x ?? bounds.x * item.seed[0], 0, bounds.x);
+      item.y = clamp(
+        item.y ?? bounds.min + (bounds.max - bounds.min) * item.seed[1],
+        bounds.min,
+        bounds.max,
+      );
+      item.element.style.transform = `translate3d(${item.x}px,${item.y}px,0)`;
+    }
+  }
+  function frameTick(time) {
+    const delta = recent ? Math.min((time - recent) / 1000, 0.045) : 0;
+    recent = time;
+    for (const item of items) {
+      item.x += item.vx * delta;
+      item.y += item.vy * delta;
+      if (item.x < 0 || item.x > bounds.x) item.vx *= -1;
+      if (item.y < bounds.min || item.y > bounds.max) item.vy *= -1;
+      item.x = clamp(item.x, 0, bounds.x);
+      item.y = clamp(item.y, bounds.min, bounds.max);
+      item.element.style.transform = `translate3d(${item.x}px,${item.y}px,0)`;
+    }
+    frame = requestAnimationFrame(frameTick);
+  }
+  function sync() {
+    toggle.disabled = reduce.matches;
+    toggle.textContent = paused || reduce.matches ? words.play : words.pause;
+    if (visible && !paused && !reduce.matches && !document.hidden) {
+      if (!frame) frame = requestAnimationFrame(frameTick);
+    } else {
+      cancelAnimationFrame(frame);
+      frame = 0;
+      recent = 0;
+    }
+  }
+  const observer = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) {
+      fit();
+      layer.classList.add("is-ready");
+    }
+    sync();
+  });
+  observer.observe(layer);
+  window.addEventListener(
+    "scroll",
+    () => {
+      if (visible) fit();
+    },
+    { passive: true, signal },
+  );
+  window.addEventListener(
+    "resize",
+    () => {
+      if (visible) fit();
+    },
+    { passive: true, signal },
+  );
+  document.addEventListener("visibilitychange", sync, { signal });
+  reduce.addEventListener("change", sync, { signal });
+  toggle.addEventListener(
+    "click",
+    () => {
+      paused = !paused;
+      sync();
+    },
+    { signal },
+  );
+  sync();
+  return () => {
+    observer.disconnect();
+    cancelAnimationFrame(frame);
+  };
+}

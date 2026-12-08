@@ -1,0 +1,259 @@
+.album-left-wall-art {
+  position: absolute;
+  top: calc(var(--album-wall-top) + 470px);
+  left: calc(var(--album-room-left) - 468px);
+  width: 470px;
+  height: 275px;
+  transform-origin: right center;
+  transform: translateZ(var(--album-room-back)) rotateY(90deg);
+}
+
+.album-wall-print {
+  position: absolute;
+  border: 6px solid oklch(58% .076 50);
+  border-radius: 2px;
+  background: var(--cream);
+  box-shadow: 5px 5px 9px var(--warm-shadow), inset 0 0 0 2px var(--oak-light);
+}
+.album-wall-print-large { inset: 46px 125px auto auto; width: 112px; height: 146px; }
+.album-wall-print-small { inset: 87px 251px auto auto; width: 82px; height: 104px; }
+.album-wall-print i {
+  position: absolute;
+  inset: 12%;
+  background: radial-gradient(ellipse at 65% 24%, oklch(86% .08 74) 0 14%, transparent 15%),
+    linear-gradient(160deg, oklch(92% .043 35), var(--paper));
+}
+.album-wall-print i::before, .album-wall-print i::after { content: ''; position: absolute; }
+.album-wall-print i::before {
+  inset: 26% auto 10% 50%;
+  width: 2px;
+  background: oklch(53% .074 136);
+  transform: rotate(-18deg);
+}
+.album-wall-print i::after {
+  inset: 27% 16% 24%;
+  background: radial-gradient(ellipse 43% 18% at 33% 63%, oklch(59% .073 135) 78%, transparent 83%),
+    radial-gradient(ellipse 43% 17% at 72% 43%, oklch(66% .09 131) 74%, transparent 80%),
+    radial-gradient(ellipse 31% 19% at 35% 22%, oklch(72% .083 128) 75%, transparent 81%);
+  transform: rotate(-18deg);
+}
+.album-wall-print-small i { transform: scaleX(-1); }
+
+.album-sofa {
+  --fabric-light: oklch(79% .05 134);
+  --fabric-body: oklch(68% .06 130);
+  --fabric-edge: oklch(52% .055 131);
+  --fabric-texture: repeating-linear-gradient(90deg, transparent 0 3px, oklch(94% .028 118 / .16) 3px 4px, transparent 4px 7px);
+  position: absolute;
+  inset: 0 auto auto 602px;
+  width: 278px;
+  height: var(--album-floor-level);
+  transform-origin: left top;
+  transform: translateZ(326px) rotateY(116deg);
+  transform-style: preserve-3d;
+}
+.album-sofa-back, .album-sofa-front, .album-sofa-seat, .album-sofa-arm, .album-sofa-pillow { position: absolute; }
+.album-sofa-back {
+  inset: 16px 0 auto;
+  height: 121px;
+  transform: translateZ(-15px);
+  border: 2px solid var(--fabric-edge);
+  border-radius: 20px 19px 13px 13px;
+  background: var(--fabric-texture), linear-gradient(90deg, transparent 49%, var(--fabric-edge) 50%, transparent 51%),
+    linear-gradient(var(--fabric-light), var(--fabric-body) 70%, var(--fabric-edge));
+  box-shadow: inset 0 3px oklch(92% .040 118 / .38);
+}
+.album-sofa-front {
+  inset: 114px 0 auto;
+  height: calc(var(--album-floor-level) - 114px);
+  transform: translateZ(-117px);
+  border-radius: 9px 9px 13px 13px;
+  background: var(--fabric-texture), linear-gradient(var(--fabric-light), var(--fabric-body) 21%, var(--fabric-edge));
+  border-bottom: 9px solid var(--oak-shade);
+}
+.album-sofa-seat {
+  inset: 114px 1px auto;
+  height: 104px;
+  transform-origin: center top;
+  transform: translateZ(-117px) rotateX(90deg);
+  border-radius: 12px 12px 0 0;
+  background: var(--fabric-texture), linear-gradient(90deg, transparent 49%, var(--fabric-edge) 50%, transparent 51%),
+    linear-gradient(var(--fabric-light), var(--fabric-body) 58%, var(--fabric-edge));
+  box-shadow: inset 0 0 0 2px oklch(90% .039 126 / .44);
+}
+.album-sofa-arm {
+  top: 76px;
+  width: 104px;
+  height: 137px;
+  transform-origin: left center;
+  transform: translateZ(-13px) rotateY(90deg);
+  border-radius: 13px 15px 4px 4px;
+  background: var(--fabric-texture), linear-gradient(var(--fabric-light), var(--fabric-body) 35%, var(--fabric-edge));
+}
+.album-sofa-arm-first { left: 2px; }
+.album-sofa-arm-last { left: calc(100% - 3px); }
+.album-sofa-pillow {
+  top: 55px;
+  width: 67px;
+  height: 65px;
+  border: 1px solid oklch(53% .078 22 / .48);
+  border-radius: 24% 17% 24% 21%;
+  box-shadow: 0 4px 6px var(--warm-shadow), inset 0 0 0 3px oklch(98% .024 45 / .33);
+  background: var(--fabric-texture), var(--pillow-color);
+}
+.album-sofa-pillow-rose { left: 25px; transform: translateZ(-29px) rotate(12deg); --pillow-color: oklch(82% .073 13); }
+.album-sofa-pillow-cream { right: 27px; transform: translateZ(-31px) rotate(-15deg); --pillow-color: oklch(93% .058 72); }
+
+.album-chair {
+  position: absolute;
+  inset: 0 auto auto 0;
+  width: 125px;
+  height: var(--album-floor-level);
+  transform: translate3d(-50%, 0, 244px);
+  transform-style: preserve-3d;
+}
+.album-chair-seat {
+  position: absolute;
+  inset: 102px 0 auto;
+  height: 106px;
+  transform-origin: center top;
+  transform: rotateX(90deg);
+  border-radius: 12px;
+  border: 4px solid var(--oak);
+  background: oklch(82% .064 17);
+}
+.album-chair-apron {
+  position: absolute;
+  inset: 103px 2px auto;
+  height: 11px;
+  transform: translateZ(106px);
+  border-radius: 3px;
+  background: linear-gradient(var(--oak-light), var(--oak-shade));
+}
+.album-chair-leg {
+  position: absolute;
+  top: 104px;
+  width: 13px;
+  height: calc(var(--album-floor-level) - 104px);
+  transform: translateZ(var(--chair-leg-depth, 15px));
+  background: linear-gradient(90deg, var(--oak-shade), var(--oak-light) 38%, var(--oak));
+}
+.album-chair-leg:nth-child(odd) { left: 11px; }
+.album-chair-leg:nth-child(even) { right: 11px; }
+.album-chair-leg:nth-child(n+3) { --chair-leg-depth: 94px; }
+.album-chair-back {
+  position: absolute;
+  inset: 15px 9px auto;
+  height: 105px;
+  transform: translateZ(97px);
+  border-inline: 10px solid var(--oak);
+  border-radius: 13px 13px 5px 5px;
+}
+.album-chair-back::before {
+  content: '';
+  position: absolute;
+  inset: 0 -10px auto;
+  height: 60px;
+  border-radius: 14px 14px 9px 9px;
+  background: repeating-linear-gradient(0deg, transparent 0 5px, oklch(52% .066 54 / .16) 5px 6px),
+    linear-gradient(105deg, var(--oak-shade), var(--oak-light) 54%, var(--oak));
+  box-shadow: inset 0 -3px var(--oak-shade);
+}
+
+.album-wastebasket {
+  position: absolute;
+  left: 310px;
+  top: calc(var(--album-floor-level) - 64px);
+  width: 64px;
+  height: 64px;
+  transform: translateZ(50px);
+  transform-style: preserve-3d;
+}
+.album-wastebasket i {
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%);
+  border-radius: 4px 4px 12px 12px;
+  background: repeating-linear-gradient(0deg, transparent 0 2px, oklch(50% .076 50 / .44) 2px 3px),
+    repeating-linear-gradient(90deg, transparent 0 5px, oklch(95% .069 73 / .43) 5px 6px),
+    linear-gradient(91deg, var(--oak-shade), var(--oak-light) 45%, var(--oak));
+}
+.album-wastebasket::after {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 47px;
+  transform-origin: center top;
+  transform: translateZ(-23px) rotateX(90deg);
+  border: 5px solid var(--oak-light);
+  border-radius: 50%;
+  background: radial-gradient(ellipse, oklch(37% .072 49), var(--oak-shade));
+}
+
+.album-desk-notebook, .album-desk-pencil, .album-desk-mug { position: absolute; }
+.album-desk-notebook {
+  inset: 93px auto auto 375px;
+  width: 74px;
+  height: 100px;
+  transform: translateZ(10px) rotate(11deg);
+  border: 1px solid oklch(62% .075 138);
+  border-radius: 2px 5px 5px 2px;
+  background: linear-gradient(var(--cream), var(--cream)) 52% 17% / 56% 17% no-repeat,
+    linear-gradient(90deg, oklch(55% .072 136) 0 7px, transparent 7px),
+    repeating-linear-gradient(0deg, transparent 0 3px, oklch(93% .035 131 / .22) 3px 4px),
+    linear-gradient(152deg, oklch(84% .069 130), oklch(71% .075 136));
+  box-shadow: 0 2px var(--paper), 1px 4px oklch(62% .075 138), 3px 7px 6px var(--warm-shadow);
+}
+.album-desk-pencil {
+  inset: 207px auto auto 381px;
+  width: 85px;
+  height: 6px;
+  transform: translateZ(7px) rotate(-12deg);
+  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
+  background: linear-gradient(90deg, oklch(84% .095 12) 0 8px, var(--paper) 8px 12px, transparent 12px calc(100% - 12px), var(--oak-light) calc(100% - 12px) calc(100% - 3px), var(--ink) calc(100% - 3px)),
+    linear-gradient(oklch(91% .107 83), oklch(72% .098 62));
+}
+.album-desk-mug {
+  inset: 20px auto auto 385px;
+  width: 59px;
+  height: 59px;
+  transform: translateZ(8px);
+  transform-style: preserve-3d;
+}
+.album-desk-mug::before, .album-desk-mug::after {
+  content: '';
+  position: absolute;
+  border-radius: 50%;
+}
+.album-desk-mug::before {
+  inset: 0;
+  transform: translateZ(1px);
+  border: 3px solid oklch(84% .042 127);
+  background: radial-gradient(circle, oklch(79% .057 133) 0 46%, oklch(91% .039 128) 47% 68%, oklch(86% .041 128));
+  box-shadow: 2px 4px 6px var(--warm-shadow);
+}
+.album-desk-mug::after {
+  inset: 11px;
+  transform: translateZ(32px);
+  border: 3px solid oklch(93% .035 126);
+  background: radial-gradient(circle at 42% 51%, oklch(90% .062 70) 0 15%, transparent 20%),
+    radial-gradient(circle, oklch(76% .094 62), oklch(51% .102 50));
+}
+.album-desk-mug i {
+  position: absolute;
+  inset: 29px 11px auto;
+  height: 31px;
+  transform-origin: center top;
+  transform: translateZ(32px) rotateX(-90deg);
+  border-radius: 1px 1px 10px 10px;
+  background: linear-gradient(94deg, oklch(70% .058 136), oklch(90% .039 126) 42%, oklch(76% .057 135));
+}
+.album-desk-mug i::after {
+  content: '';
+  position: absolute;
+  inset: 6px -12px auto auto;
+  width: 16px;
+  height: 17px;
+  border: 4px solid oklch(84% .048 131);
+  border-radius: 4px 9px 9px 4px;
+}

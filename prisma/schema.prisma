@@ -52,6 +52,149 @@ model User {
   accounts           Account[]
   auditEvents        AuthAudit[]
   loginIdentifiers   LoginIdentifier[]
+  storyProfile       StoryProfile?
+  storyMedia          MediaAsset[]
+  storyMemories       Memory[]
+  galleryAlbums       GalleryAlbum[]
+  storyAudits         StoryAudit[]
+}
+
+model HomeSettings {
+  id                Int       @id @default(1)
+  relationshipStart DateTime? @db.Date
+  counterPublic     Boolean   @default(false)
+  copy              Json      @default("{}")
+  version           Int       @default(0)
+  updatedAt         DateTime  @updatedAt
+}
+
+model MediaAsset {
+  id             String         @id @default(uuid())
+  publicId       String         @unique
+  providerId     String?        @unique
+  etag           String?
+  uploadedById   String
+  uploadedBy     User           @relation(fields: [uploadedById], references: [id], onDelete: Restrict)
+  format         String?
+  width          Int?
+  height         Int?
+  bytes          Int?
+  readyAt        DateTime?
+  createdAt      DateTime       @default(now())
+  homeImages     HomeImage[]
+  portraits      StoryProfile[] @relation("StoryPortrait")
+  detailImages1  StoryProfile[] @relation("StoryDetailImage1")
+  detailImages2  StoryProfile[] @relation("StoryDetailImage2")
+  memoryImages   MemoryImage[]
+  galleryPhotos  GalleryPhoto[]
+
+  @@index([uploadedById, createdAt])
+}
+
+model HomeImage {
+  slot    String     @id
+  assetId String
+  asset   MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  alt     String?
+
+  @@index([assetId])
+}
+
+model StoryProfile {
+  userId         String      @id
+  user           User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  displayName    String?
+  intro          String?
+  interests      String?
+  favoriteSong   String?
+  favoriteArtist String?
+  favoriteMovie  String?
+  favoriteFood   String?
+  portraitId     String?
+  portrait       MediaAsset? @relation("StoryPortrait", fields: [portraitId], references: [id], onDelete: Restrict)
+  detailImage1Id String?
+  detailImage1   MediaAsset? @relation("StoryDetailImage1", fields: [detailImage1Id], references: [id], onDelete: Restrict)
+  detailImage2Id String?
+  detailImage2   MediaAsset? @relation("StoryDetailImage2", fields: [detailImage2Id], references: [id], onDelete: Restrict)
+  publicFields   String[]    @default([])
+  version        Int         @default(0)
+  updatedAt      DateTime    @updatedAt
+
+  @@index([portraitId])
+  @@index([detailImage1Id])
+  @@index([detailImage2Id])
+}
+
+model Memory {
+  id          String        @id @default(uuid())
+  createdById String
+  createdBy   User          @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  title       String
+  summary     String
+  body        String
+  occurredOn  DateTime      @db.Date
+  location    String?
+  publishedAt DateTime?
+  archivedAt  DateTime?
+  version     Int           @default(0)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  images      MemoryImage[]
+
+  @@index([archivedAt, occurredOn, id])
+  @@index([occurredOn, id], map: "Memory_public_timeline_idx", where: raw("\"publishedAt\" IS NOT NULL AND \"archivedAt\" IS NULL"))
+}
+
+model MemoryImage {
+  memoryId String
+  memory   Memory     @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+  assetId  String
+  asset    MediaAsset @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  position Int
+  alt      String?
+
+  @@id([memoryId, assetId])
+  @@unique([memoryId, position])
+  @@index([assetId])
+}
+
+model GalleryAlbum {
+  id          String         @id @default(uuid())
+  createdById String
+  createdBy   User           @relation(fields: [createdById], references: [id], onDelete: Restrict)
+  title       String
+  publishedAt DateTime?
+  version     Int            @default(0)
+  createdAt   DateTime       @default(now())
+  updatedAt   DateTime       @updatedAt
+  photos      GalleryPhoto[]
+
+  @@index([createdAt, id])
+}
+
+model GalleryPhoto {
+  albumId  String
+  album    GalleryAlbum @relation(fields: [albumId], references: [id], onDelete: Cascade)
+  assetId  String
+  asset    MediaAsset   @relation(fields: [assetId], references: [id], onDelete: Restrict)
+  position Int
+  alt      String?
+
+  @@id([albumId, assetId])
+  @@unique([albumId, position])
+  @@index([assetId])
+}
+
+model StoryAudit {
+  id         String   @id @default(uuid())
+  actorId    String
+  actor      User     @relation(fields: [actorId], references: [id], onDelete: Restrict)
+  action     String
+  resource   String
+  resourceId String
+  createdAt  DateTime @default(now())
+
+  @@index([resource, resourceId, createdAt])
 }
 
 model LoginIdentifier {

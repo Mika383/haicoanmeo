@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useTranslations } from "next-intl";
-import { useActionState } from "react";
+import { useActionState, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { signIn, signInWithGoogle } from "@/lib/auth/actions";
 import { AuthFeedback, AuthField, idle, SubmitAuth } from "./shared";
@@ -10,6 +10,7 @@ import { AuthFeedback, AuthField, idle, SubmitAuth } from "./shared";
 export function LoginForm() {
   const t = useTranslations("auth");
   const [state, action, pending] = useActionState(signIn, idle);
+  const [identifier, setIdentifier] = useState("");
 
   return (
     <div className="grid gap-5">
@@ -21,6 +22,8 @@ export function LoginForm() {
           autoCapitalize="none"
           autoComplete="username"
           maxLength={254}
+          value={identifier}
+          onChange={(event) => setIdentifier(event.target.value)}
         />
         <AuthField
           id="login-password"

@@ -1,31 +1,32 @@
-﻿import { getTranslations } from "next-intl/server";
-import Link from "next/link";
+﻿import { StoryHomepage } from "@/components/story/homepage";
+import { SiteHeader } from "@/components/site-header";
+import { getOwnerSession } from "@/lib/auth/server";
+import { localCalendarDate } from "@/lib/profile/fields";
+import {
+  publicTimeline,
+  readHomeSettings,
+  readProfileCards,
+} from "@/lib/story/data";
+import "@/components/story/story.css";
 
 export default async function Home() {
-  const [site, auth] = await Promise.all([
-    getTranslations("site"),
-    getTranslations("auth"),
+  const [home, timeline, session] = await Promise.all([
+    readHomeSettings(),
+    publicTimeline(),
+    getOwnerSession(),
   ]);
-
+  const viewerId =
+    session?.user.mustChangePassword === false ? session.user.id : undefined;
+  const people = await readProfileCards(viewerId);
   return (
-    <div className="mx-auto max-w-4xl px-5 sm:px-8">
-      <main className="py-16 sm:py-24">
-        <h1 className="text-4xl font-semibold tracking-tight sm:text-5xl">
-          {site("title")}
-        </h1>
-        <p className="mt-4 max-w-prose text-lg text-muted-foreground">
-          {site("description")}
-        </p>
-        <p className="mt-12 border-t pt-6 text-sm text-muted-foreground">
-          {site("empty")}
-        </p>
-        <Link
-          href="/login"
-          className="mt-8 inline-block text-sm text-primary underline underline-offset-4"
-        >
-          {auth("signIn")}
-        </Link>
-      </main>
-    </div>
+    <StoryHomepage
+      today={localCalendarDate()}
+      start={home.counterPublic || viewerId ? home.start : ""}
+      copy={home.copy}
+      photos={home.photos}
+      people={people}
+      timeline={timeline}
+      navbar={<SiteHeader inOpening />}
+    />
   );
 }

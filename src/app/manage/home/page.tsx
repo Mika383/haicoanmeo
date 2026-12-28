@@ -6,6 +6,7 @@ import {
   StoryManageShell,
 } from "@/components/story/manage-shell";
 import { StoryPhotoPicker } from "@/components/story/photo-editor";
+import type { PhotoPreparation } from "@/components/story/photo-preparation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requireOwner } from "@/lib/auth/server";
@@ -23,6 +24,17 @@ const brandSlots: HomeImageSlot[] = [
   "logoFull",
   "motif",
 ];
+const photoPreparation = {
+  cover: { aspectRatio: 1.04, arch: true },
+  polaroid1: { aspectRatio: 1.12 },
+  polaroid2: { aspectRatio: 1.12 },
+  polaroid3: { aspectRatio: 1.12 },
+  ending: { aspectRatio: 16 / 9, responsive: true },
+  logoIcon: "original",
+  logoWordmark: "original",
+  logoFull: "original",
+  motif: "original",
+} satisfies Record<HomeImageSlot, PhotoPreparation>;
 const photoGroups = [
   {
     title: "sharedPhotos",
@@ -90,7 +102,9 @@ export default async function HomeEditorPage() {
           <StoryManageSection
             key={title}
             title={t(title)}
-            description={t("uploadFormat")}
+            description={t(
+              title === "brandPhotos" ? "uploadBrandFormat" : "uploadFormat",
+            )}
           >
             <div className="grid gap-4 min-[620px]:grid-cols-2 xl:grid-cols-3">
               {slots.map((slot) => (
@@ -100,6 +114,7 @@ export default async function HomeEditorPage() {
                   title={t(slot === "ending" ? "endingPhoto" : slot)}
                   name={`asset-${slot}`}
                   altName={`alt-${slot}`}
+                  preparation={photoPreparation[slot]}
                 />
               ))}
             </div>

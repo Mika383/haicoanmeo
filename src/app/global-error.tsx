@@ -15,7 +15,10 @@ export default function GlobalError({ retry }: { retry: () => void }) {
           description={routeStatus.errorDescription}
           retryLabel={routeStatus.retry}
           loadingLabel={routeStatus.loading}
-          homeLink={<a href="/">{routeStatus.home}</a>}
+          homeLink={
+            // eslint-disable-next-line @next/next/no-html-link-for-pages -- Reload the document to recover from a root layout error.
+            <a href="/">{routeStatus.home}</a>
+          }
         />
       </body>
     </html>

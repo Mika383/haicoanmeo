@@ -297,7 +297,7 @@ export function StoryHomepage({
           {count ? (
             <>
               <dl className="counter-values">
-                {(["days", "months", "years"] as const).map((unit) => (
+                {(["years", "months", "days"] as const).map((unit) => (
                   <div key={unit}>
                     <dt>{t(unit)}</dt>
                     <dd>{count[unit]}</dd>

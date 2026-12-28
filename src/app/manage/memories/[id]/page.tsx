@@ -113,6 +113,10 @@ export default async function MemoryEditorPage({
         </StoryManageSection>
         <StoryManageSection title={t("photos")} description={t("photosOrder")}>
           <PhotoCollectionEditor
+            review={{
+              title: t("photos"),
+              preparation: { aspectRatio: 360 / 255, responsive: true },
+            }}
             initial={
               memory?.images.map((image) =>
                 storyPhoto(image.assetId, image.alt ?? "", 320),

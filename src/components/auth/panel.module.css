@@ -33,7 +33,7 @@
 }
 
 .title {
-  font-family: Literata, Georgia, serif;
+  font-family: var(--story-serif);
   font-size: 1.875rem;
   font-weight: 500;
   line-height: 1.25;

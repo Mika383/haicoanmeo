@@ -31,7 +31,9 @@ Chuyển bản xem thử sang trang chủ Next.js. Hai Admin có cùng quyền c
 - `/manage/memories` quản lý bản nháp, bài công khai, thứ tự ảnh và lưu trữ. Trang chủ tải từng nhóm theo ngày và ID. Khách xem kỷ niệm công khai.
 - `/manage/profile/story` chỉnh nội dung giới thiệu và mục công khai của tài khoản đăng nhập. Chân dung ở trang chủ và hai ảnh popup dùng ba vị trí riêng. Mỗi ảnh chi tiết phải khác chân dung và ảnh còn lại.
 - Upload ảnh đi trực tiếp đến Cloudinary với chữ ký server. Server xác nhận dữ liệu file. Server kiểm tra quyền ứng với từng vị trí dùng ảnh trước khi phân phối. Dữ liệu riêng không được gửi trong payload trang công khai.
+- Trang thiết lập trang chủ, hồ sơ giới thiệu và Timeline cho xem trước ảnh tại trình duyệt trước khi tải lên. Ảnh được cắt theo khung sử dụng. Hai ảnh chi tiết hồ sơ có thể căn lại theo tỷ lệ gốc. Trình duyệt chuyển ảnh đã căn sang JPEG dưới 10 MB. Logo và họa tiết dùng tệp gốc. Ảnh đã tải cần được lưu để áp dụng vào trang.
 - Cảnh cuộn dùng các hiệu ứng đã chốt trong bản xem thử. Chế độ giảm chuyển động dùng bố cục đọc thông thường. Dữ liệu chính lấy từ Prisma và trạng thái chưa có dữ liệu hiển thị bằng giao diện rỗng.
+- Cảnh mở thư và hai phần giới thiệu dùng quãng cuộn dài hơn trên máy tính và điện thoại. Nếu nội dung không vừa khung thư, phần giới thiệu chuyển sang bố cục cuộn dọc để giữ đủ nội dung.
 
 ## Migration và hoàn thành
 

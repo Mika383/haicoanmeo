@@ -26,6 +26,11 @@ import { Label } from "@/components/ui/label";
 import type { StoryApiResponse } from "@/lib/story/api";
 import { maxStoryImageBytes, type StoryPhoto } from "@/lib/story/fields";
 import { StoryEditorContext } from "./editor";
+import { preparePhotoJpeg } from "./photo-jpeg";
+import {
+  PhotoPreparationDialog,
+  type PhotoPreparation,
+} from "./photo-preparation";
 
 const reservation = z.object({
   id: z.uuid(),
@@ -52,7 +57,14 @@ async function uploadRequest(body: object) {
 }
 
 type UploadIssue =
-  "uploadFailed" | "uploadFormat" | "uploadRateLimited" | "uploadPermission";
+  | "uploadFailed"
+  | "uploadFormat"
+  | "uploadBrandFormat"
+  | "uploadJpegFailed"
+  | "uploadRateLimited"
+  | "uploadPermission";
+
+type PhotoReview = { preparation: PhotoPreparation; title: string };
 
 function UploadPhoto({
   onPhoto,
@@ -60,44 +72,53 @@ function UploadPhoto({
   replace = false,
   hasPhoto = replace,
   multiple = false,
+  review,
 }: {
   onPhoto: (photo: StoryPhoto) => void;
   onBusyChange?: (busy: boolean) => void;
   replace?: boolean;
   hasPhoto?: boolean;
   multiple?: boolean;
+  review?: PhotoReview;
 }) {
   const t = useTranslations("story");
   const { trackUpload } = useContext(StoryEditorContext);
   const input = useRef<HTMLInputElement>(null);
-  const pendingReceipt = useRef<{ fileKey: string; id: string } | null>(null);
+  const chooseButton = useRef<HTMLButtonElement>(null);
+  const status = useRef<HTMLDivElement>(null);
+  const pendingReceipt = useRef<{ file: File; id: string } | null>(null);
   const running = useRef(false);
   const [phase, setPhase] = useState<
-    "idle" | "sending" | "verifying" | "ready"
+    "idle" | "preparing" | "sending" | "verifying" | "ready"
   >("idle");
   const [error, setError] = useState<UploadIssue | null>(null);
   const [retryFiles, setRetryFiles] = useState<File[]>([]);
+  const [selected, setSelected] = useState<File | null>(null);
   const [progress, setProgress] = useState<{
     name: string;
     current: number;
     total: number;
   } | null>(null);
-  const busy = phase === "sending" || phase === "verifying";
+  const busy = phase === "preparing" || phase === "sending" || phase === "verifying";
+  const selectLabel = review ? "selectPhoto" : multiple ? "uploadPhotos" : "upload";
+  const original = review?.preparation === "original";
+  const formatMessage = original ? "uploadBrandFormat" : "uploadFormat";
+
+  function isSelectablePhoto(file: File) {
+    return (
+      /^image\/(jpeg|png|webp|avif)$/.test(file.type) &&
+      file.size > 0 &&
+      (!original || file.size <= maxStoryImageBytes)
+    );
+  }
 
   async function upload(files: File[]) {
     if (running.current || !files.length) return;
     setError(null);
     setRetryFiles([]);
-    if (
-      files.some(
-        (file) =>
-          !/^image\/(jpeg|png|webp|avif)$/.test(file.type) ||
-          !file.size ||
-          file.size > maxStoryImageBytes,
-      )
-    ) {
+    if (files.some((file) => !isSelectablePhoto(file))) {
       setPhase("idle");
-      setError("uploadFormat");
+      setError(formatMessage);
       return;
     }
     running.current = true;
@@ -105,19 +126,30 @@ function UploadPhoto({
     onBusyChange?.(true);
     let completed = 0;
     try {
-      for (const file of files) {
+      for (const selectedFile of files) {
         setProgress({
-          name: file.name,
+          name: selectedFile.name,
           current: completed + 1,
           total: files.length,
         });
-        setPhase("sending");
-        const fileKey = `${file.name}:${file.size}:${file.lastModified}`;
         let id =
-          pendingReceipt.current?.fileKey === fileKey
+          pendingReceipt.current?.file === selectedFile
             ? pendingReceipt.current.id
             : undefined;
         if (!id) {
+          let file = selectedFile;
+          if (!review) {
+            setPhase("preparing");
+            try {
+              file = await preparePhotoJpeg(selectedFile);
+            } catch {
+              setPhase("idle");
+              setRetryFiles(files.slice(completed));
+              setError("uploadJpegFailed");
+              return;
+            }
+          }
+          setPhase("sending");
           const signed = reservation.parse(
             await uploadRequest({
               operation: "reserve",
@@ -136,7 +168,7 @@ function UploadPhoto({
           });
           if (!sent.ok) throw new Error("Cloudinary upload failed");
           id = signed.id;
-          pendingReceipt.current = { fileKey, id };
+          pendingReceipt.current = { file: selectedFile, id };
         }
         setPhase("verifying");
         const photo = photoData.parse(
@@ -176,7 +208,7 @@ function UploadPhoto({
       <input
         ref={input}
         type="file"
-        multiple={multiple}
+        multiple={multiple && !review}
         accept="image/jpeg,image/png,image/webp,image/avif"
         className="sr-only"
         tabIndex={-1}
@@ -184,11 +216,21 @@ function UploadPhoto({
         onChange={(event) => {
           const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
+          if (review && files[0]) {
+            if (isSelectablePhoto(files[0])) {
+              setSelected(files[0]);
+            } else {
+              setPhase("idle");
+              setError(formatMessage);
+            }
+            return;
+          }
           void upload(files);
         }}
       />
       <div className="flex flex-wrap items-center gap-2">
         <Button
+          ref={chooseButton}
           type="button"
           variant="outline"
           className="h-auto min-h-11 gap-2 border-dashed px-3 py-2 whitespace-normal"
@@ -203,23 +245,35 @@ function UploadPhoto({
           ) : (
             <Upload aria-hidden="true" />
           )}
-          {t(replace ? "replacePhoto" : multiple ? "uploadPhotos" : "upload")}
+          {t(replace ? "replacePhoto" : selectLabel)}
         </Button>
         {retryFiles.length > 0 && (
           <Button
             type="button"
             variant="ghost"
             className="min-h-11"
+            disabled={busy}
             onClick={() => void upload(retryFiles)}
           >
             {t("retryUpload")}
           </Button>
         )}
       </div>
-      <div role="status" className="text-sm text-muted-foreground empty:hidden">
+      <div
+        ref={status}
+        role="status"
+        tabIndex={-1}
+        className="text-sm text-muted-foreground empty:hidden"
+      >
         {busy && progress && (
           <>
-            {t(phase === "verifying" ? "verifyingPhoto" : "uploading")}
+            {t(
+              phase === "preparing"
+                ? "cropPreparing"
+                : phase === "verifying"
+                  ? "verifyingPhoto"
+                  : "uploading",
+            )}
             {multiple && (
               <>
                 {" "}
@@ -236,8 +290,23 @@ function UploadPhoto({
       </div>
       {error && (
         <p role="alert" className="text-sm text-destructive">
-          {t(error)}
+          {t(error, { name: progress?.name ?? "" })}
         </p>
+      )}
+      {review && selected && (
+        <PhotoPreparationDialog
+          file={selected}
+          {...review}
+          onCancel={() => setSelected(null)}
+          onConfirm={(file) => {
+            setSelected(null);
+            void upload([file]);
+          }}
+          restoreFocus={() => {
+            if (chooseButton.current?.disabled) status.current?.focus();
+            else chooseButton.current?.focus();
+          }}
+        />
       )}
     </div>
   );
@@ -328,11 +397,13 @@ export function StoryPhotoPicker({
   title,
   name,
   altName,
+  preparation,
 }: {
   initial?: StoryPhoto | null;
   title: string;
   name: string;
   altName?: string;
+  preparation: PhotoPreparation;
 }) {
   const t = useTranslations("story");
   const { markDirty } = useContext(StoryEditorContext);
@@ -379,6 +450,7 @@ export function StoryPhotoPicker({
       <div className="grid gap-1">
         <UploadPhoto
           replace={Boolean(photo)}
+          review={{ title, preparation }}
           onBusyChange={setUploading}
           onPhoto={(next) => {
             setPhoto((previous) => ({ ...next, alt: previous?.alt ?? "" }));
@@ -404,10 +476,13 @@ export function StoryPhotoPicker({
 export function PhotoCollectionEditor({
   initial,
   multiple = false,
+  review,
 }: {
   initial: StoryPhoto[];
-  multiple?: boolean;
-}) {
+} & (
+  | { multiple: true; review?: never }
+  | { multiple?: false; review?: PhotoReview }
+)) {
   const t = useTranslations("story");
   const { markDirty } = useContext(StoryEditorContext);
   const [photos, setPhotos] = useState(initial);
@@ -490,6 +565,7 @@ export function PhotoCollectionEditor({
       </div>
       <UploadPhoto
         multiple={multiple}
+        review={review}
         hasPhoto={photos.length > 0}
         onPhoto={(photo) => {
           setPhotos((previous) => [...previous, photo]);

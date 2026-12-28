@@ -216,6 +216,8 @@ export function mountStoryMotion(root, words) {
       animate: "(prefers-reduced-motion: no-preference)",
       wide: "(min-width: 781px) and (pointer: fine)",
       tall: "(min-height: 590px)",
+      // Recalculate the letter when its profile panels switch columns.
+      compactLetter: "(max-width: 640px)",
     },
     ({ conditions }) => {
       if (!conditions.animate) return;

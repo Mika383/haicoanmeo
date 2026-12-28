@@ -16,15 +16,26 @@ export function setupLetterOpening(root, gsap, ScrollTrigger) {
   const hai = pages.querySelector("#hai");
   const nextHint = stage.querySelector(".letter-next-hint");
   const unfoldStarts = [1.45, 3.55, 6.22];
-  const foldLead = 0.12;
-  const foldDuration = 0.96;
-  const frameDuration = 0.37;
+  const frameDuration = 0.53;
+  const foldDuration = 0.92;
   const reads = unfoldStarts.map(
-    (start) => start + foldLead + foldDuration + frameDuration,
+    (start) => start + frameDuration + foldDuration,
   );
   let activeFace = -1;
 
   chapter.classList.add("is-letter-animated");
+  const enoughSpace = [han, hai].every((profile) => {
+    const { paddingTop, paddingBottom } = getComputedStyle(profile);
+    const content = profile.querySelector(".profile-sheet");
+    const usedHeight =
+      content.scrollHeight + parseFloat(paddingTop) + parseFloat(paddingBottom);
+    return usedHeight <= stage.clientHeight;
+  });
+  if (!enoughSpace || title.scrollHeight > stage.clientHeight - 64) {
+    chapter.classList.remove("is-letter-animated");
+    return undefined;
+  }
+
   gsap.set(pages, { autoAlpha: 0 });
   gsap.set(title.children, { autoAlpha: 0, y: 18 });
   const sequence = gsap.timeline({ defaults: { ease: "sine.inOut" } });
@@ -93,38 +104,25 @@ export function setupLetterOpening(root, gsap, ScrollTrigger) {
     .set(pages, { autoAlpha: 1 }, unfoldStarts[0])
     .set(envelope, { autoAlpha: 0 }, unfoldStarts[0]);
 
-  // Bring the attached crease into view, open it, and only then frame its contents.
+  // Frame the folded panel before opening it in place.
   joints.forEach((joint, index) => {
     const start = unfoldStarts[index];
     const panel = joint.querySelector(":scope > .letter-face");
-    gsap.set(joint, { visibility: "hidden", "--crease-shadow": 0.42 });
-    gsap.set(panel, { rotationX: -90 });
-    sequence.set(joint, { visibility: "inherit" }, start);
-    sequence.to(
-      paperRun,
-      { y: () => -stage.clientHeight * (index + 0.27), duration: 0.53 },
-      start,
-    );
-    sequence.to(
-      panel,
-      { rotationX: 0, duration: foldDuration },
-      start + foldLead,
-    );
-    sequence.to(
-      joint,
-      { "--crease-shadow": 0.12, duration: foldDuration },
-      start + foldLead,
-    );
-    sequence.set(
-      joint,
-      { overflow: "visible" },
-      start + foldLead + foldDuration,
-    );
-    sequence.to(
-      paperRun,
-      { y: () => -stage.clientHeight * (index + 1), duration: frameDuration },
-      start + foldLead + foldDuration,
-    );
+    gsap.set(joint, { visibility: "hidden" });
+    gsap.set(panel, { rotationX: -76, "--crease-shadow": 0.42 });
+    sequence
+      .set(joint, { visibility: "inherit" }, start)
+      .to(
+        paperRun,
+        { y: () => -stage.clientHeight * (index + 1), duration: frameDuration },
+        start,
+      )
+      .to(
+        panel,
+        { rotationX: 0, "--crease-shadow": 0.12, duration: foldDuration },
+        ">",
+      )
+      .set(joint, { overflow: "visible" }, ">");
   });
 
   sequence.to(
@@ -145,26 +143,29 @@ export function setupLetterOpening(root, gsap, ScrollTrigger) {
       });
       activeFace = visibleFace;
     }
-    nextHint.hidden = !(
+    const hideHint = !(
       (time >= readyAt[0] - 0.02 && time < unfoldStarts[1]) ||
       (time >= readyAt[1] - 0.02 && time < unfoldStarts[2])
     );
+    if (nextHint.hidden !== hideHint) nextHint.hidden = hideHint;
   });
 
   const trigger = ScrollTrigger.create({
     trigger: chapter,
     pin: stage,
     start: "top top",
-    end: () => `+=${Math.max(3560, stage.clientHeight * 5.45)}`,
+    end: () => `+=${Math.round(Math.max(3560, stage.clientHeight * 5.45) * 1.4)}`,
     animation: sequence,
-    scrub: true,
+    scrub: 0.55,
     anticipatePin: 1,
     invalidateOnRefresh: true,
   });
 
   const positionAt = (time) =>
-    trigger.start +
-    ((trigger.end - trigger.start) * time) / sequence.duration();
+    Math.min(
+      trigger.end - 1,
+      trigger.start + ((trigger.end - trigger.start) * time) / sequence.duration(),
+    );
   return {
     usesNativeWheel(deltaY) {
       const y = window.scrollY;

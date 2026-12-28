@@ -76,7 +76,7 @@ export async function StoryManageShell({
       <div className="grid min-w-0 content-start gap-6">
         <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b pb-5">
           <div className="min-w-0 space-y-2">
-            <h1 className="font-[Literata,Georgia,serif] text-3xl leading-tight font-medium tracking-tight sm:text-4xl">
+            <h1 className="font-story text-3xl leading-tight font-medium tracking-tight sm:text-4xl">
               {title}
             </h1>
             {description && (

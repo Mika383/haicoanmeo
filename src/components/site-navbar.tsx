@@ -1,12 +1,19 @@
 "use client";
 
-import { LogOutIcon } from "lucide-react";
+import { CircleUserRoundIcon, LogInIcon, LogOutIcon } from "lucide-react";
 import Image from "next/image";
 import Link from "@/components/route-link";
 import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
+import { useRef } from "react";
 import { LanguageMenu } from "@/components/language-menu";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth/actions";
 import styles from "./site-navbar.module.css";
 
@@ -27,6 +34,7 @@ export function SiteNavbar({
   const site = useTranslations("site");
   const auth = useTranslations("auth");
   const pathname = usePathname();
+  const signOutForm = useRef<HTMLFormElement>(null);
   if (!inOpening && pathname === "/") return null;
   const BrandLink = inOpening ? "a" : Link;
   const galleryCurrent =
@@ -71,19 +79,61 @@ export function SiteNavbar({
       <div className={styles.menu}>
         <LanguageMenu />
         <Link
-          className={styles.account}
+          className={`${styles.account} ${signedIn ? styles.desktopAccount : styles.guest}`}
           href={account.href}
           aria-current={pathname === account.href ? "page" : undefined}
+          aria-label={account.label}
         >
-          {account.label}
+          {!signedIn && (
+            <LogInIcon className={styles.guestIcon} aria-hidden="true" />
+          )}
+          <span className={styles.accountLabel}>{account.label}</span>
         </Link>
         {signedIn && (
-          <form action={signOut} data-site-sign-out="">
-            <Button type="submit" size="sm" variant="ghost" className="h-9">
-              <LogOutIcon aria-hidden="true" />
-              {auth("signOut")}
-            </Button>
-          </form>
+          <>
+            <form
+              ref={signOutForm}
+              action={signOut}
+              className={styles.desktopAccount}
+              data-site-sign-out=""
+            >
+              <Button type="submit" size="sm" variant="ghost" className="h-9">
+                <LogOutIcon aria-hidden="true" />
+                {auth("signOut")}
+              </Button>
+            </form>
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  className={styles.accountMenu}
+                  aria-label={site("accountMenu")}
+                >
+                  <CircleUserRoundIcon aria-hidden="true" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="glass-surface min-w-48">
+                <DropdownMenuItem asChild className="min-h-11">
+                  <Link
+                    href={account.href}
+                    aria-current={pathname === account.href ? "page" : undefined}
+                  >
+                    {account.label}
+                  </Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  className="min-h-11"
+                  variant="destructive"
+                  onSelect={() => signOutForm.current?.requestSubmit()}
+                >
+                  <LogOutIcon aria-hidden="true" />
+                  {auth("signOut")}
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </>
         )}
       </div>
     </header>

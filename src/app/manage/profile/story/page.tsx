@@ -103,6 +103,11 @@ export default async function StoryProfileEditorPage() {
                 title={t(label)}
                 name={field}
                 initial={id ? storyPhoto(id, "", 320) : null}
+                preparation={
+                  field === "portraitId"
+                    ? { aspectRatio: 4 / 4.5 }
+                    : "sourceRatio"
+                }
               />
             ))}
           </div>

@@ -26,7 +26,7 @@ export function GalleryShell({
       {before}
       <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4 border-b pb-5">
         <div className="min-w-0 space-y-2">
-          <h1 className="font-[Literata,Georgia,serif] text-4xl leading-tight font-medium tracking-tight wrap-anywhere sm:text-5xl">
+          <h1 className="font-story text-4xl leading-tight font-medium tracking-tight wrap-anywhere sm:text-5xl">
             {title}
           </h1>
           {detail}

@@ -249,26 +249,21 @@ function createTypewriter(paragraph) {
     typeof Intl.Segmenter === "function"
       ? new Intl.Segmenter("vi", { granularity: "grapheme" })
       : undefined;
+  const graphemes = segmenter
+    ? Array.from(segmenter.segment(message), ({ segment }) => segment)
+    : [...message];
   const letters = [];
 
-  for (const token of message.split(/(\s+)/u)) {
-    if (!token || /^\s+$/u.test(token)) {
-      visual.append(token);
+  for (const grapheme of graphemes) {
+    if (/^\s+$/u.test(grapheme)) {
+      visual.append(grapheme);
       continue;
     }
-    const word = document.createElement("span");
-    word.className = "typing-word";
-    const graphemes = segmenter
-      ? [...segmenter.segment(token)].map(({ segment }) => segment)
-      : [...token];
-    for (const grapheme of graphemes) {
-      const letter = document.createElement("span");
-      letter.className = "typing-glyph";
-      letter.textContent = grapheme;
-      letters.push(letter);
-      word.append(letter);
-    }
-    visual.append(word);
+    const letter = document.createElement("span");
+    letter.className = "typing-glyph";
+    letter.textContent = grapheme;
+    letters.push(letter);
+    visual.append(letter);
   }
 
   source.classList.add("typing-source");
@@ -357,8 +352,8 @@ export function setupProfileReveals(root, gsap) {
     const sequence = gsap.timeline({
       scrollTrigger: {
         trigger: profile,
-        start: "top 94%",
-        end: "top 11%",
+        start: "top bottom",
+        end: "top top",
         scrub: 0.84,
       },
     });

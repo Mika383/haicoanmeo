@@ -21,7 +21,7 @@ Navbar dùng chung đưa người xem đến `/gallery`. Gallery là danh sách 
 
 - `/gallery` liệt kê album công khai. `/gallery/[id]` hiển thị ảnh và mở ảnh lớn. Hai Admin có thể mở bản xem riêng tư qua khu quản lý.
 - `/manage/gallery` và `/manage/gallery/[id]` dành cho hai Admin đã hoàn tất đăng nhập lần đầu. Server Action xác thực mỗi lần lưu, kiểm tra phiên bản, chỉ nhận ảnh đã xác nhận và ghi `StoryAudit` trong cùng giao dịch. Có thể đổi quyền hiển thị bằng cách lưu lại album.
-- Bước đặt chỗ và xác nhận dùng `/api/v1/story/uploads`. Ảnh gốc tiếp tục lưu dạng `authenticated` trên Cloudinary. `/api/v1/gallery/albums/[albumId]/photos/[assetId]` kiểm tra quan hệ album–ảnh và quyền xem, trả `404` khi khách yêu cầu ảnh album riêng tư và đặt cache ở chế độ `private, no-store`.
+- Trình duyệt giữ tỷ lệ gốc và chuyển ảnh sang JPEG dưới 10 MB trước khi đặt chỗ qua `/api/v1/story/uploads`. Bản JPEG lưu dạng `authenticated` trên Cloudinary. `/api/v1/gallery/albums/[albumId]/photos/[assetId]` kiểm tra quan hệ album–ảnh và quyền xem, trả `404` khi khách yêu cầu ảnh album riêng tư và đặt cache ở chế độ `private, no-store`.
 - Danh sách phân trang theo `(createdAt, id)`. Ảnh trong album hiển thị theo `position` và phân trang ở màn hình xem. Biểu mẫu hỗ trợ chọn nhiều ảnh, sắp xếp và xác nhận lưu. Ảnh đầu làm bìa. Bỏ ảnh khỏi album chỉ gỡ quan hệ trong album.
 
 ## Triển khai và kiểm tra

@@ -1,4 +1,4 @@
-@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Literata:ital,opsz,wght@0,7..72,500;0,7..72,600;1,7..72,500&display=swap");
+@import url("https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap");
 
 .bar {
   position: relative;
@@ -39,6 +39,10 @@
   gap: 5px;
 }
 
+.menu .accountMenu, .guestIcon {
+  display: none;
+}
+
 .gallery a, .account {
   display: inline-flex;
   align-items: center;
@@ -64,21 +68,22 @@
   outline-offset: 4px;
 }
 
-@media (max-width: 550px) {
+@media (max-width: 760px) {
   .bar {
-    flex-wrap: wrap;
-    gap: 0 5px;
+    gap: 2px 6px;
     min-height: 53px;
-    padding: 4px 10px;
+    padding: 4px 6px 4px 10px;
   }
 
   .bar.pageBar {
-    width: calc(100% - 21px);
+    top: max(8px, env(safe-area-inset-top));
+    width: calc(100% - 20px);
     margin-top: 12px;
   }
 
   .brand {
     gap: 5px;
+    min-height: 44px;
   }
 
   .brand img:first-child {
@@ -86,16 +91,34 @@
   }
 
   .wordmark {
-    width: clamp(57px, 17vw, 87px);
+    width: clamp(54px, 16vw, 86px);
   }
 
   .menu {
-    flex-wrap: wrap;
-    justify-content: flex-end;
-    margin-inline-start: auto;
+    gap: 0;
   }
 
-  .account {
-    min-height: 32px;
+  .menu .desktopAccount, .guest .accountLabel, .languageLabel {
+    display: none;
+  }
+
+  .guestIcon {
+    display: block;
+    width: 18px;
+    height: 18px;
+  }
+
+  .bar .gallery a, .bar .guest, .menu .languageTrigger, .menu .accountMenu {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 44px;
+    min-height: 44px;
+    padding-inline: 4px;
+  }
+
+  .menu .languageTrigger, .menu .accountMenu, .bar .guest {
+    width: 44px;
+    border-radius: 999px;
   }
 }

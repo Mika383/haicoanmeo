@@ -13,6 +13,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { setLocale } from "@/i18n/actions";
 import { defaultLocale, locales } from "@/i18n/config";
+import styles from "./site-navbar.module.css";
 
 const languageNames = { en: "English", vi: "Tiếng Việt" } as const;
 
@@ -39,13 +40,18 @@ export function LanguageMenu() {
           type="button"
           size="sm"
           variant="ghost"
-          className="h-9"
+          className={`h-9 ${styles.languageTrigger}`}
           aria-busy={pending}
+          aria-label={`${t("language")} · ${languageNames[currentLanguage]}`}
         >
           <GlobeIcon aria-hidden="true" />
-          <span className="sr-only">{t("language")} </span>
-          <span lang={currentLanguage}>{languageNames[currentLanguage]}</span>
-          <ChevronDownIcon aria-hidden="true" className="size-3.5" />
+          <span className={styles.languageLabel} lang={currentLanguage}>
+            {languageNames[currentLanguage]}
+          </span>
+          <ChevronDownIcon
+            aria-hidden="true"
+            className={`size-3.5 ${styles.languageLabel}`}
+          />
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="glass-surface">

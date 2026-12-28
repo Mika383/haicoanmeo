@@ -12,7 +12,7 @@
     "dark": "Tối"
   },
   "routeStatus": {
-    "loading": "Đang tải trang…",
+    "loading": "Đang tải…",
     "errorTitle": "Chưa tải được trang",
     "errorDescription": "Bạn có thể thử tải lại trang hoặc về trang chủ.",
     "notFoundTitle": "Không tìm thấy trang",

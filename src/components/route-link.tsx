@@ -1,28 +1,43 @@
 "use client";
 
 import Link, { useLinkStatus } from "next/link";
-import type { ComponentProps } from "react";
-import styles from "./route-status.module.css";
+import { useState, type ComponentProps } from "react";
+import { isSameDocument, useScreenLoading } from "./loading-screen";
 
-function PendingHint() {
+function PendingNavigation({ leavesDocument }: { leavesDocument: boolean }) {
   const { pending } = useLinkStatus();
-  return pending ? (
-    <span aria-hidden="true" className={styles.linkPending} />
-  ) : null;
+  useScreenLoading(leavesDocument && pending);
+  return null;
 }
 
 export default function RouteLink({
   children,
-  className,
+  onClick,
   ...props
 }: ComponentProps<typeof Link>) {
+  const [leavesDocument, setLeavesDocument] = useState(false);
+
   return (
     <Link
       {...props}
-      className={className ? `relative ${className}` : "relative"}
+      onClick={(event) => {
+        onClick?.(event);
+        const link = event.currentTarget;
+        if (
+          event.defaultPrevented ||
+          event.button !== 0 ||
+          event.metaKey ||
+          event.ctrlKey ||
+          event.shiftKey ||
+          event.altKey ||
+          (link.target && link.target !== "_self") ||
+          link.hasAttribute("download")
+        ) return;
+        setLeavesDocument(!isSameDocument(link.href));
+      }}
     >
       {children}
-      <PendingHint />
+      <PendingNavigation leavesDocument={leavesDocument} />
     </Link>
   );
 }

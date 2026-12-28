@@ -2,12 +2,15 @@
 
 import { useLocale, useTranslations } from "next-intl";
 import {
+  Component,
   useEffect,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
+import { LoadingInline } from "@/components/loading-screen";
 import {
   Dialog,
   DialogContent,
@@ -35,6 +38,35 @@ import {
 } from "./chapters";
 import { mountStoryMotion } from "./motion/runtime";
 
+type StoryMotion = ReturnType<typeof mountStoryMotion>;
+type ChapterSnapshot = ReturnType<StoryMotion["capturePosition"]>;
+
+class StoryLanguage extends Component<{
+  locale: string;
+  motion: RefObject<StoryMotion | null>;
+  children: ReactNode;
+}> {
+  // Read the old geometry before React writes the translated text.
+  getSnapshotBeforeUpdate(previous: Readonly<{ locale: string }>) {
+    return previous.locale === this.props.locale
+      ? null
+      : this.props.motion.current?.capturePosition() ?? null;
+  }
+
+  componentDidUpdate(
+    previous: Readonly<{ locale: string }>,
+    _state: unknown,
+    position: ChapterSnapshot | null,
+  ) {
+    if (previous.locale !== this.props.locale)
+      this.props.motion.current?.updateLanguage(position);
+  }
+
+  render() {
+    return this.props.children;
+  }
+}
+
 type Props = {
   start: string;
   today: string;
@@ -57,14 +89,14 @@ export function StoryHomepage({
   const t = useTranslations("story");
   const locale = useLocale();
   const root = useRef<HTMLDivElement>(null);
-  const motion = useRef<ReturnType<typeof mountStoryMotion>>(null);
+  const motion = useRef<StoryMotion>(null);
   const focus = useRef<HTMLElement | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const [displayDate, setDisplayDate] = useState(today);
   const [page, setPage] = useState(timeline);
   const [cursor, setCursor] = useState<string | null>(null);
   const [back, setBack] = useState<(string | null)[]>([]);
-  const [loadingPage, setLoadingPage] = useState(false);
+  const [loadingPage, setLoadingPage] = useState<"back" | "next" | null>(null);
   const [pageError, setPageError] = useState(false);
   const [person, setPerson] = useState<ProfileCard | null>(null);
   const [memory, setMemory] = useState<MemoryDetail | null>(null);
@@ -133,19 +165,14 @@ export function StoryHomepage({
     if (!root.current) return;
     const element = root.current;
     element.removeAttribute("data-motion-pending");
-    const mounted = mountStoryMotion(element, {
-      scroll: scrollLabel,
-      swipe: swipeLabel,
-      play: playLabel,
-      pause: pauseLabel,
-    });
+    const mounted = mountStoryMotion(element);
     motion.current = mounted;
     return () => {
       mounted.destroy();
       motion.current = null;
       detailRequest.current?.abort();
     };
-  }, [scrollLabel, swipeLabel, playLabel, pauseLabel]);
+  }, []);
 
   useEffect(() => {
     const ticker = window.setInterval(
@@ -168,7 +195,7 @@ export function StoryHomepage({
       return;
     const target =
       direction === "next" ? page.nextCursor : (back.at(-1) ?? null);
-    setLoadingPage(true);
+    setLoadingPage(direction);
     setPageError(false);
     try {
       const response = await fetch(
@@ -185,7 +212,7 @@ export function StoryHomepage({
     } catch {
       setPageError(true);
     } finally {
-      setLoadingPage(false);
+      setLoadingPage(null);
     }
   }
 
@@ -229,8 +256,17 @@ export function StoryHomepage({
     return value;
   }
 
-  return (
-    <div className="story-app" ref={root} style={style} data-motion-pending>
+  const content = (
+    <div
+      className="story-app"
+      ref={root}
+      style={style}
+      data-motion-pending
+      data-scroll-label={scrollLabel}
+      data-swipe-label={swipeLabel}
+      data-play-label={playLabel}
+      data-pause-label={pauseLabel}
+    >
       <noscript>
         <style>
           {
@@ -421,20 +457,24 @@ export function StoryHomepage({
                       <button
                         type="button"
                         className="button"
-                        disabled={loadingPage}
+                        disabled={loadingPage !== null}
                         onClick={() => void movePage("back")}
                       >
-                        {t("previous")}
+                        {loadingPage === "back" ? (
+                          <LoadingInline>{t("loading")}</LoadingInline>
+                        ) : t("previous")}
                       </button>
                     )}
                     {page.nextCursor && (
                       <button
                         type="button"
                         className="button"
-                        disabled={loadingPage}
+                        disabled={loadingPage !== null}
                         onClick={() => void movePage("next")}
                       >
-                        {t(loadingPage ? "loading" : "more")}
+                        {loadingPage === "next" ? (
+                          <LoadingInline>{t("loading")}</LoadingInline>
+                        ) : t("more")}
                       </button>
                     )}
                     {pageError && <span role="alert">{t("loadFailed")}</span>}
@@ -583,13 +623,19 @@ export function StoryHomepage({
               )}
               <p className="whitespace-pre-wrap">{memory.body}</p>
             </div>
+          ) : detailError ? (
+            <p role="alert">{t("loadDetailFailed")}</p>
           ) : (
-            <p role={detailError ? "alert" : "status"}>
-              {t(detailError ? "loadDetailFailed" : "loading")}
-            </p>
+            <LoadingInline>{t("loading")}</LoadingInline>
           )}
         </DialogContent>
       </Dialog>
     </div>
+  );
+
+  return (
+    <StoryLanguage locale={locale} motion={motion}>
+      {content}
+    </StoryLanguage>
   );
 }

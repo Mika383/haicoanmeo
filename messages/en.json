@@ -12,7 +12,7 @@
     "dark": "Dark"
   },
   "routeStatus": {
-    "loading": "Loading page…",
+    "loading": "Loading…",
     "errorTitle": "We couldn’t load this page",
     "errorDescription": "Try loading the page again or return to the homepage.",
     "notFoundTitle": "Page not found",

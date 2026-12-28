@@ -7,6 +7,8 @@ import { usePathname } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useRef } from "react";
 import { LanguageMenu } from "@/components/language-menu";
+import { LoadingSubmit, useLoadingPush } from "@/components/loading-screen";
+import RouteLoading from "@/components/route-loading";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -16,6 +18,18 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { signOut } from "@/lib/auth/actions";
 import styles from "./site-navbar.module.css";
+
+export function SiteHeaderFallback() {
+  const pathname = usePathname();
+  return (
+    <>
+      {pathname !== "/" && (
+        <div aria-hidden="true" className={`${styles.bar} ${styles.pageBar}`} />
+      )}
+      <RouteLoading />
+    </>
+  );
+}
 
 export function SiteNavbar({
   icon = "/brand/logo-icon.webp",
@@ -34,7 +48,9 @@ export function SiteNavbar({
   const site = useTranslations("site");
   const auth = useTranslations("auth");
   const pathname = usePathname();
+  const push = useLoadingPush();
   const signOutForm = useRef<HTMLFormElement>(null);
+  const signOutButton = useRef<HTMLButtonElement>(null);
   if (!inOpening && pathname === "/") return null;
   const BrandLink = inOpening ? "a" : Link;
   const galleryCurrent =
@@ -97,10 +113,15 @@ export function SiteNavbar({
               className={styles.desktopAccount}
               data-site-sign-out=""
             >
-              <Button type="submit" size="sm" variant="ghost" className="h-9">
+              <LoadingSubmit
+                ref={signOutButton}
+                size="sm"
+                variant="ghost"
+                className="h-9"
+              >
                 <LogOutIcon aria-hidden="true" />
                 {auth("signOut")}
-              </Button>
+              </LoadingSubmit>
             </form>
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -119,6 +140,10 @@ export function SiteNavbar({
                   <Link
                     href={account.href}
                     aria-current={pathname === account.href ? "page" : undefined}
+                    onNavigate={(event) => {
+                      event.preventDefault();
+                      push(account.href);
+                    }}
                   >
                     {account.label}
                   </Link>
@@ -126,7 +151,10 @@ export function SiteNavbar({
                 <DropdownMenuItem
                   className="min-h-11"
                   variant="destructive"
-                  onSelect={() => signOutForm.current?.requestSubmit()}
+                  onSelect={() => {
+                    if (!signOutButton.current?.disabled)
+                      signOutForm.current?.requestSubmit();
+                  }}
                 >
                   <LogOutIcon aria-hidden="true" />
                   {auth("signOut")}

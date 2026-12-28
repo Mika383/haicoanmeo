@@ -11,7 +11,7 @@ import { createPageCurl } from "./page-turn.js";
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 let initialNavigationHandled = false;
 
-export function mountStoryMotion(root, words) {
+export function mountStoryMotion(root) {
   gsap.registerPlugin(ScrollTrigger);
   const [navigation] = performance.getEntriesByType("navigation");
   const restartAtTop =
@@ -63,6 +63,12 @@ export function mountStoryMotion(root, words) {
   let desktopTimeline = false;
   let activeIndex = 0;
   let memoryCount = memoryList.children.length;
+
+  function syncHint() {
+    hint.textContent = desktopTimeline
+      ? root.dataset.scrollLabel
+      : root.dataset.swipeLabel;
+  }
 
   function goToY(y, immediate = false, duration = 0.82) {
     if (lenis) lenis.scrollTo(y, { immediate, duration });
@@ -240,11 +246,7 @@ export function mountStoryMotion(root, words) {
               bookTrigger &&
               Math.max(y, y + deltaY) >= bookTrigger.start &&
               Math.min(y, y + deltaY) <= bookTrigger.start + bookTravel.intro;
-            return !(
-              intro ||
-              letterScene?.usesNativeWheel(deltaY) ||
-              clockScene?.usesNativeWheel(deltaY)
-            );
+            return !(intro || clockScene?.usesNativeWheel(deltaY));
           },
         });
         lenis.on("scroll", ScrollTrigger.update);
@@ -255,7 +257,7 @@ export function mountStoryMotion(root, words) {
         ? setupOpening(root, gsap, ScrollTrigger, goToY)
         : undefined;
       letterScene = conditions.tall
-        ? setupLetterOpening(root, gsap, ScrollTrigger)
+        ? setupLetterOpening(root, gsap, ScrollTrigger, Boolean(lenis))
         : undefined;
       const cleanProfiles = letterScene
         ? undefined
@@ -266,7 +268,7 @@ export function mountStoryMotion(root, words) {
       if (conditions.tall) {
         book.classList.add("cinematic");
         book.classList.toggle("desktop-story", desktopTimeline);
-        hint.textContent = desktopTimeline ? words.scroll : words.swipe;
+        syncHint();
         paper.inert = true;
         ending.inert = true;
         album = setupAlbumEntrance(gsap, stage, timelinePage);
@@ -368,18 +370,18 @@ export function mountStoryMotion(root, words) {
         paper.inert = false;
         ending.inert = false;
         book.classList.remove("cinematic", "desktop-story");
-        hint.textContent = words.swipe;
+        syncHint();
       };
     },
   );
 
-  const cleanIndex = setupStoryIndex(
+  const index = setupStoryIndex(
     root,
     ScrollTrigger,
     chapterPosition,
     goToY,
   );
-  const cleanDrift = setupDrift(root, reduce, words, signal);
+  const drift = setupDrift(root, reduce, signal);
   const initialFrame = requestAnimationFrame(() => {
     if (restartAtTop) goToY(0, true);
     drawRibbon();
@@ -397,6 +399,22 @@ export function mountStoryMotion(root, words) {
   });
 
   return {
+    capturePosition: index.capturePosition,
+    updateLanguage(position) {
+      syncHint();
+      drift.sync();
+      ScrollTrigger.refresh();
+      lenis?.resize();
+      index.restorePosition(position);
+      ScrollTrigger.update();
+      // Bring scrubbed scenes to the restored scroll position in this frame.
+      for (const trigger of ScrollTrigger.getAll()) {
+        if (!root.contains(trigger.trigger)) continue;
+        const tween = trigger.getTween();
+        if (typeof tween?.progress === "function") tween.progress(1);
+      }
+      drawRibbon();
+    },
     updateMemories() {
       memoryCount = memoryList.children.length;
       viewport.scrollLeft = 0;
@@ -414,14 +432,14 @@ export function mountStoryMotion(root, words) {
       events.abort();
       cancelAnimationFrame(initialFrame);
       sizes.disconnect();
-      cleanDrift();
-      cleanIndex();
+      drift.destroy();
+      index.destroy();
       motion.revert();
     },
   };
 }
 
-function setupDrift(root, reduce, words, signal) {
+function setupDrift(root, reduce, signal) {
   const layer = root.querySelector(".drift-layer");
   const toggle = root.querySelector("[data-motion-toggle]");
   const seeds = [
@@ -485,7 +503,8 @@ function setupDrift(root, reduce, words, signal) {
   }
   function sync() {
     toggle.disabled = reduce.matches;
-    toggle.textContent = paused || reduce.matches ? words.play : words.pause;
+    toggle.textContent =
+      paused || reduce.matches ? root.dataset.playLabel : root.dataset.pauseLabel;
     if (visible && !paused && !reduce.matches && !document.hidden) {
       if (!frame) frame = requestAnimationFrame(frameTick);
     } else {
@@ -528,8 +547,11 @@ function setupDrift(root, reduce, words, signal) {
     { signal },
   );
   sync();
-  return () => {
-    observer.disconnect();
-    cancelAnimationFrame(frame);
+  return {
+    sync,
+    destroy() {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    },
   };
 }

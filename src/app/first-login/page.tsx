@@ -2,7 +2,7 @@ import { redirect } from "next/navigation";
 import { getTranslations } from "next-intl/server";
 import { AuthPanel } from "@/components/auth/panel";
 import { PasswordForm } from "@/components/auth/password-form";
-import { Button } from "@/components/ui/button";
+import { LoadingSubmit } from "@/components/loading-screen";
 import { signOut } from "@/lib/auth/actions";
 import { getOwnerSession } from "@/lib/auth/server";
 
@@ -16,9 +16,9 @@ export default async function FirstLoginPage() {
     <AuthPanel title={t("firstLogin")} description={t("firstLoginDescription")}>
       <PasswordForm />
       <form action={signOut}>
-        <Button type="submit" variant="ghost">
+        <LoadingSubmit variant="ghost">
           {t("signOut")}
-        </Button>
+        </LoadingSubmit>
       </form>
     </AuthPanel>
   );

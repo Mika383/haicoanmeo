@@ -291,24 +291,40 @@ function createTypewriter(paragraph) {
   };
 }
 
-export function addProfileReveal(gsap, sequence, profile, start) {
+export function addProfileReveal(gsap, sequence, profile, start, revealDuration) {
   const copy = profile.querySelector(".profile-copy");
   const portrait = profile.querySelector(".portrait");
   const typing = copy.querySelector("[data-profile-typing]");
   const headings = typing
     ? [...copy.children].filter((element) => element !== typing)
     : copy.children;
+  const defaultDuration = 1.19;
+  const pinned = revealDuration !== undefined;
+  const timeScale = (revealDuration ?? defaultDuration) / defaultDuration;
+  const at = (offset) => start + offset * timeScale;
+  const portraitOffset = pinned ? 0.12 : 0.49;
   gsap.set(headings, { autoAlpha: 0, y: 22 });
   gsap.set(portrait, { autoAlpha: 0, y: 33 });
   sequence.to(
     headings,
-    { autoAlpha: 1, y: 0, stagger: 0.19, duration: 0.32, ease: "power2.out" },
+    {
+      autoAlpha: 1,
+      y: 0,
+      stagger: 0.19 * timeScale,
+      duration: 0.32 * timeScale,
+      ease: "power2.out",
+    },
     start,
   );
   sequence.to(
     portrait,
-    { autoAlpha: 1, y: 0, duration: 0.44, ease: "power2.out" },
-    start + 0.49,
+    {
+      autoAlpha: 1,
+      y: 0,
+      duration: pinned ? revealDuration - portraitOffset * timeScale : 0.44,
+      ease: "power2.out",
+    },
+    at(portraitOffset),
   );
   if (!typing) return;
 
@@ -316,32 +332,34 @@ export function addProfileReveal(gsap, sequence, profile, start) {
   const progress = { value: 0 };
   const film = portrait.querySelector(".portrait-film");
   gsap.set(typing, { autoAlpha: 0 });
-  sequence.to(typing, { autoAlpha: 1, duration: 0.13 }, start + 0.36);
+  sequence.to(typing, { autoAlpha: 1, duration: 0.13 * timeScale }, at(0.36));
   sequence.to(
     progress,
     {
       value: 1,
-      duration: 0.68,
+      duration: 0.68 * timeScale,
       ease: "none",
       onUpdate: () => typewriter.render(progress.value),
     },
-    start + 0.38,
+    at(0.38),
   );
+  const filmOffset = 0.53;
+  const filmDuration = (defaultDuration - filmOffset) * timeScale;
   sequence.fromTo(
     film.firstElementChild,
     { filter: "grayscale(1) sepia(.28) contrast(1.08)" },
     {
       filter: "grayscale(0) sepia(0) contrast(1)",
-      duration: 0.66,
+      duration: filmDuration,
       ease: "sine.inOut",
     },
-    start + 0.53,
+    at(filmOffset),
   );
   sequence.fromTo(
     film,
     { "--film-veil": 0.46 },
-    { "--film-veil": 0, duration: 0.66, ease: "sine.inOut" },
-    start + 0.53,
+    { "--film-veil": 0, duration: filmDuration, ease: "sine.inOut" },
+    at(filmOffset),
   );
   return typewriter.destroy;
 }

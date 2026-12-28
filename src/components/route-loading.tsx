@@ -1,16 +1,14 @@
 "use client";
 
-import { useTranslations } from "next-intl";
-import { RouteStatus } from "./route-status";
-import styles from "./route-status.module.css";
+import { useLayoutEffect, useRef } from "react";
+import { useScreenLoading } from "./loading-screen";
 
 export default function RouteLoading() {
-  const t = useTranslations("routeStatus");
-  return (
-    <RouteStatus
-      icon={<span className={styles.spinner} />}
-      title={t("loading")}
-      loading
-    />
-  );
+  const marker = useRef<HTMLSpanElement>(null);
+  useScreenLoading(true);
+  useLayoutEffect(() => {
+    marker.current?.removeAttribute("data-route-loading");
+  }, []);
+
+  return <span ref={marker} data-route-loading="" hidden />;
 }

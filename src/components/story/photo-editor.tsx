@@ -5,13 +5,13 @@ import {
   ArrowRight,
   FileImage,
   ImageOff,
-  LoaderCircle,
   Upload,
 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState } from "react";
 import { z } from "zod";
+import { LoadingInline } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -237,14 +237,7 @@ function UploadPhoto({
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          {busy ? (
-            <LoaderCircle
-              className="motion-safe:animate-spin"
-              aria-hidden="true"
-            />
-          ) : (
-            <Upload aria-hidden="true" />
-          )}
+          <Upload aria-hidden="true" />
           {t(replace ? "replacePhoto" : selectLabel)}
         </Button>
         {retryFiles.length > 0 && (
@@ -267,22 +260,26 @@ function UploadPhoto({
       >
         {busy && progress && (
           <>
-            {t(
-              phase === "preparing"
-                ? "cropPreparing"
-                : phase === "verifying"
-                  ? "verifyingPhoto"
-                  : "uploading",
-            )}
-            {multiple && (
-              <>
-                {" "}
-                {t("uploadPhotoProgress", {
-                  current: progress.current,
-                  total: progress.total,
-                })}
-              </>
-            )}
+            <LoadingInline announce={false}>
+              <span>
+                {t(
+                  phase === "preparing"
+                    ? "cropPreparing"
+                    : phase === "verifying"
+                      ? "verifyingPhoto"
+                      : "uploading",
+                )}
+                {multiple && (
+                  <>
+                    {" "}
+                    {t("uploadPhotoProgress", {
+                      current: progress.current,
+                      total: progress.total,
+                    })}
+                  </>
+                )}
+              </span>
+            </LoadingInline>
             <span className="block wrap-anywhere">{progress.name}</span>
           </>
         )}

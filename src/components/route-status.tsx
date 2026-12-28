@@ -5,13 +5,11 @@ export function RouteStatus({
   icon,
   title,
   description,
-  loading = false,
   actions,
 }: {
   icon: ReactNode;
   title: string;
   description?: string;
-  loading?: boolean;
   actions?: ReactNode;
 }) {
   return (
@@ -20,7 +18,7 @@ export function RouteStatus({
         <span aria-hidden="true" className={styles.mark}>
           {icon}
         </span>
-        <div className={styles.copy} role={loading ? "status" : undefined}>
+        <div className={styles.copy}>
           <h1>{title}</h1>
           {description && <p>{description}</p>}
         </div>

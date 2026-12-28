@@ -150,12 +150,35 @@ export function setupStoryIndex(
   index.classList.add("is-ready");
   document.documentElement.classList.add("has-story-scrollbar");
   measure();
-  return () => {
-    events.abort();
-    observer.disconnect();
-    cancelAnimationFrame(frame);
-    ScrollTrigger.removeEventListener("refresh", measure);
-    document.documentElement.classList.remove("has-story-scrollbar");
-    index.classList.remove("is-ready");
+
+  function boundsFor(chapter) {
+    const start = chapter === 0 ? 0 : clamp(positions[chapter], 0, maxScroll);
+    const end = clamp(positions[chapter + 1] ?? maxScroll, start, maxScroll);
+    return { start, end };
+  }
+
+  return {
+    capturePosition() {
+      const y = window.scrollY;
+      const chapter = Math.max(0, positions.findLastIndex((start) => y >= start));
+      const { start, end } = boundsFor(chapter);
+      return { chapter, progress: clamp((y - start) / (end - start || 1), 0, 1) };
+    },
+    restorePosition(position) {
+      if (position) {
+        const { start, end } = boundsFor(position.chapter);
+        goToY(start + (end - start) * position.progress, true);
+      }
+      cancelAnimationFrame(frame);
+      render();
+    },
+    destroy() {
+      events.abort();
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+      ScrollTrigger.removeEventListener("refresh", measure);
+      document.documentElement.classList.remove("has-story-scrollbar");
+      index.classList.remove("is-ready");
+    },
   };
 }

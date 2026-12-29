@@ -7,6 +7,11 @@ type ImageProps = {
   hidden?: boolean;
 };
 
+export function AlbumPhotoPreview({ src, className }: { src: string; className?: string }) {
+  return <span className={className} data-home-photo-preview="" aria-hidden="true"
+    style={{ backgroundImage: `url("${src}")` }} />;
+}
+
 const escapeAttribute = (value: string) =>
   value
     .replaceAll("&", "&amp;")

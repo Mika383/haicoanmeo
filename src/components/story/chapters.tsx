@@ -4,7 +4,7 @@ import { UserRound } from "lucide-react";
 import { useTranslations } from "next-intl";
 import type { ReactNode } from "react";
 import type { HomeCopySlot, ProfileCard, StoryPhoto } from "@/lib/story/fields";
-import { AlbumImage } from "./album-image";
+import { AlbumImage, AlbumPhotoPreview } from "./album-image";
 
 export type StoryHeading = (key: HomeCopySlot) => string;
 
@@ -98,6 +98,7 @@ export function OpeningChapter({
   logo,
   motif,
   cover,
+  coverPreview,
   navbar,
   preparation,
 }: {
@@ -106,6 +107,7 @@ export function OpeningChapter({
   logo: string;
   motif: string;
   cover?: StoryPhoto;
+  coverPreview?: string;
   navbar: ReactNode;
   preparation: string | null;
 }) {
@@ -147,6 +149,7 @@ export function OpeningChapter({
             <figure className="cover-photo">
               <div className="cover-frame">
                 <Photo photo={cover} width={500} height={750} />
+                {coverPreview && <AlbumPhotoPreview src={coverPreview} />}
               </div>
               <span className="cover-flourish" aria-hidden="true">
                 ✧
@@ -193,28 +196,40 @@ function ProfileChapter({
   person,
   first,
   open,
+  own,
+  editing,
+  background,
+  preview,
 }: {
   person: ProfileCard;
   first: boolean;
   open: () => void;
+  own?: boolean;
+  editing?: boolean;
+  background?: boolean;
+  preview?: string;
 }) {
   const t = useTranslations("story");
   const id = first ? "han-title" : "hai-title";
+  const photo = <Photo photo={person.portrait} width={800} height={1120} phase={background ? "background" : "essential"} />;
+  const media = own ? <div className="profile-portrait-media" data-profile-portrait>
+    {photo}{preview && <AlbumPhotoPreview src={preview} />}
+  </div> : photo;
   const image = (
     <figure className={`portrait ${first ? "portrait-han" : "portrait-hai"}`}>
       <button
         className="profile-image-button"
         type="button"
         aria-haspopup="dialog"
-        aria-label={`${t("openProfile")} · ${person.name}`}
+        aria-label={`${t(editing ? "portrait" : "openProfile")} · ${person.name}`}
         onClick={open}
       >
         {first ? (
           <div className="portrait-film">
-            <Photo photo={person.portrait} width={800} height={1120} />
+            {media}
           </div>
         ) : (
-          <Photo photo={person.portrait} width={800} height={1120} />
+          media
         )}
       </button>
     </figure>
@@ -224,6 +239,8 @@ function ProfileChapter({
       className={`letter-face profile chapter${first ? "" : " profile-hai"}`}
       id={first ? "introductions" : "hai"}
       aria-labelledby={id}
+      data-own-profile={own ? "" : undefined}
+      data-profile-editing={editing ? "" : undefined}
     >
       <div className="profile-sheet">
         <div className="profile-inner content-width">
@@ -256,6 +273,10 @@ export function LetterChapter({
   one,
   two,
   onProfile,
+  ownerSlot,
+  profileEditing,
+  portraitBackground,
+  portraitPreview,
 }: {
   heading: StoryHeading;
   names: ReactNode;
@@ -263,6 +284,10 @@ export function LetterChapter({
   one: ProfileCard;
   two: ProfileCard;
   onProfile: (person: ProfileCard) => void;
+  ownerSlot?: ProfileCard["slot"];
+  profileEditing?: boolean;
+  portraitBackground?: boolean;
+  portraitPreview?: string;
 }) {
   const t = useTranslations("story");
   return (
@@ -306,12 +331,20 @@ export function LetterChapter({
                 <ProfileChapter
                   person={one}
                   first
+                  own={ownerSlot === "FIRST"}
+                  editing={profileEditing && ownerSlot === "FIRST"}
+                  background={portraitBackground && ownerSlot === "FIRST"}
+                  preview={ownerSlot === "FIRST" ? portraitPreview : undefined}
                   open={() => onProfile(one)}
                 />
                 <div className="letter-joint">
                   <ProfileChapter
                     person={two}
                     first={false}
+                    own={ownerSlot === "SECOND"}
+                    editing={profileEditing && ownerSlot === "SECOND"}
+                    background={portraitBackground && ownerSlot === "SECOND"}
+                    preview={ownerSlot === "SECOND" ? portraitPreview : undefined}
                     open={() => onProfile(two)}
                   />
                 </div>
@@ -330,10 +363,12 @@ export function LetterChapter({
 export function CounterChapter({
   heading,
   polaroids,
+  previews,
   children,
 }: {
   heading: StoryHeading;
   polaroids: (StoryPhoto | undefined)[];
+  previews?: (string | undefined)[];
   children: ReactNode;
 }) {
   const t = useTranslations("story");
@@ -391,6 +426,7 @@ export function CounterChapter({
               <figure className={`polaroid polaroid-${index + 1}`} key={index}>
                 <div className="polaroid-image">
                   <Photo photo={photo} width={640} height={470} />
+                  {previews?.[index] && <AlbumPhotoPreview src={previews[index]} />}
                 </div>
                 {photo?.alt && <figcaption>{photo.alt}</figcaption>}
               </figure>

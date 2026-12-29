@@ -30,6 +30,7 @@ async function decodeImage(image: HTMLImageElement, signal: AbortSignal) {
   }
   if (signal.aborted) return false;
   image.dataset.albumDecoded = "";
+  image.dispatchEvent(new Event("album:decoded", { bubbles: true }));
   return true;
 }
 
@@ -179,11 +180,14 @@ export function prepareAlbum(
       void decodeImage(image, request.signal).then((decoded) => {
         pending.delete(image);
         loadBackground();
-        // The page turn duplicates the painted card, so give it a local copy.
-        if (decoded && image.closest("[data-memories]")) {
+        // Paint consumers keep a local snapshot of decoded card and portrait images.
+        if (decoded && image.closest("[data-memories], [data-profile-portrait]")) {
           void copyForPaint(image, 750)
             .then((url) => {
-              if (url) image.dataset.albumSnapshot = url;
+              if (url) {
+                image.dataset.albumSnapshot = url;
+                image.dispatchEvent(new Event("album:snapshot", { bubbles: true }));
+              }
             })
             .catch(() => {});
         }
@@ -230,6 +234,19 @@ export function prepareAlbum(
     ),
     ...extraTasks,
   ];
+  const essentialImages = new WeakSet(root.querySelectorAll<HTMLImageElement>("img[data-album-essential]"));
+
+  function loadEditedPhotos() {
+    if (!ready || signal.aborted) return;
+    for (const image of root.querySelectorAll<HTMLImageElement>("img[data-album-essential]")) {
+      if (essentialImages.has(image)) continue;
+      essentialImages.add(image);
+      void Promise.resolve().then(() => {
+        if (root.contains(image)) return decodeImage(image, signal);
+      });
+    }
+    loadBackground();
+  }
 
   function publish() {
     if (ready || !showing) return;
@@ -292,6 +309,7 @@ export function prepareAlbum(
 
   return {
     loadBackground,
+    loadEditedPhotos,
     destroy() {
       events.abort();
       clearTimeout(deadline);

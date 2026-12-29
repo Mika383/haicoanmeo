@@ -192,7 +192,7 @@ html.has-story-scrollbar::-webkit-scrollbar { display: none; }
 .story-app .timeline-progress span { display: block; width: 100%; height: 100%; transform: scaleX(var(--progress, .2)); transform-origin: left; background: var(--ribbon); }
 .story-app .turn-button { white-space: nowrap; }
 .story-app .book.cinematic .book-stage { height: 100svh; isolation: isolate; perspective: 2100px; overflow: clip; }
-.story-app .book.cinematic .book-stage::after { content: ''; position: absolute; z-index: 1; inset: 0 auto 0 0; width: 75px; pointer-events: none; opacity: var(--curl-shadow, 0); transform: translateX(calc(var(--curl-edge, 0px) - 10px)) skewX(var(--curl-lean, 0deg)); background: linear-gradient(90deg, oklch(24% .044 25 / .74), transparent); }
+.story-app .page-curl-shadow { position: absolute; z-index: 1; inset: 0 auto 0 0; width: 75px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, oklch(24% .044 25 / .74), transparent); }
 .story-app .book.cinematic .book-paper { position: absolute; z-index: 2; inset: 0; }
 .story-app .book.cinematic .album-page-surface { display: block; position: absolute; inset: 0; isolation: isolate; opacity: 0; clip-path: inset(50%); will-change: clip-path; }
 .story-app .book.cinematic .book-paper > .timeline-page { background: transparent; }
@@ -203,9 +203,10 @@ html.has-story-scrollbar::-webkit-scrollbar { display: none; }
 .story-app .page-curl-strip { position: absolute; inset: 0 auto 0 0; transform-origin: left center; transform-style: preserve-3d; }
 .story-app .page-curl-face { position: absolute; inset: 0; overflow: hidden; backface-visibility: hidden; }
 .story-app .page-curl-face .timeline-page { position: absolute; top: 0; }
-.story-app .page-curl-face::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, oklch(27% .043 28 / calc(var(--left-light, 0) * .12)), oklch(27% .043 28 / calc(var(--right-light, 0) * .12))); }
+.story-app .page-curl-shade { position: absolute; inset: 0; pointer-events: none; opacity: 0; }
+.story-app .page-curl-shade-base { background: oklch(27% .043 28); }
+.story-app .page-curl-shade-ramp { background: linear-gradient(90deg, oklch(27% .043 28 / 0), oklch(27% .043 28)); }
 .story-app .page-curl-back { transform: rotateY(180deg); background: linear-gradient(var(--paper), var(--cream)); }
-.story-app .page-curl-back::after { background: linear-gradient(90deg, oklch(27% .043 28 / calc(var(--right-light, 0) * .17 + .025)), oklch(27% .043 28 / calc(var(--left-light, 0) * .17 + .025))); }
 .story-app .page-curl-edge .page-curl-face { border-radius: 0 2px 2px 0; box-shadow: inset -1px 0 oklch(94% .024 39); }
 .story-app .book.desktop-story .timeline-viewport { overflow-x: clip; }
 .story-app .book.cinematic .ending { position: absolute; z-index: -1; inset: 0; min-height: 0; }

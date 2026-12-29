@@ -367,34 +367,47 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
 
 function createTypewriter(paragraph) {
   const source = paragraph.querySelector("[data-typing-source]");
-  const message = source.textContent.normalize("NFC");
+  const profile = paragraph.closest("[data-own-profile]");
   const visual = document.createElement("span");
   visual.setAttribute("aria-hidden", "true");
+  if (profile) visual.dataset.typingVisual = "";
   const segmenter =
     typeof Intl.Segmenter === "function"
       ? new Intl.Segmenter("vi", { granularity: "grapheme" })
       : undefined;
-  const graphemes = segmenter
-    ? Array.from(segmenter.segment(message), ({ segment }) => segment)
-    : [...message];
-  const letters = [];
-
-  for (const grapheme of graphemes) {
-    if (/^\s+$/u.test(grapheme)) {
-      visual.append(grapheme);
-      continue;
+  let letters = [];
+  let message;
+  let progress = 0;
+  let previousCount = -1;
+  function refresh() {
+    const next = source.textContent.normalize("NFC");
+    if (message === next) return;
+    message = next;
+    const graphemes = segmenter
+      ? Array.from(segmenter.segment(message), ({ segment }) => segment)
+      : [...message];
+    const fragment = document.createDocumentFragment();
+    letters = [];
+    for (const grapheme of graphemes) {
+      if (/^\s+$/u.test(grapheme)) {
+        fragment.append(grapheme);
+        continue;
+      }
+      const letter = document.createElement("span");
+      letter.className = "typing-glyph";
+      letter.textContent = grapheme;
+      letters.push(letter);
+      fragment.append(letter);
     }
-    const letter = document.createElement("span");
-    letter.className = "typing-glyph";
-    letter.textContent = grapheme;
-    letters.push(letter);
-    visual.append(letter);
+    visual.replaceChildren(fragment);
+    previousCount = -1;
   }
 
   source.classList.add("typing-source");
   paragraph.append(visual);
-  let previousCount = -1;
-  function render(progress) {
+  function render(value) {
+    progress = value;
+    if (profile?.hasAttribute("data-profile-editing")) return;
     const count = Math.round(progress * letters.length);
     if (count === previousCount) return;
     letters[previousCount]?.classList.remove("is-caret");
@@ -405,11 +418,20 @@ function createTypewriter(paragraph) {
     letters[count]?.classList.add("is-caret");
     previousCount = count;
   }
+  const observer = profile && new MutationObserver(() => {
+    if (profile.hasAttribute("data-profile-editing")) return;
+    refresh();
+    render(progress);
+  });
+  observer?.observe(source, { childList: true, characterData: true, subtree: true });
+  if (profile) observer.observe(profile, { attributeFilter: ["data-profile-editing"] });
+  if (!profile?.hasAttribute("data-profile-editing")) refresh();
   render(0);
 
   return {
     render,
     destroy: () => {
+      observer?.disconnect();
       visual.remove();
       source.classList.remove("typing-source");
     },
@@ -486,18 +508,20 @@ export function addProfileReveal(gsap, sequence, profile, start, revealDuration)
     { "--film-veil": 0, duration: filmDuration, ease: "sine.inOut" },
     at(filmOffset),
   );
-  return typewriter.destroy;
+  return { sync: () => typewriter.render(progress.value), destroy: typewriter.destroy };
 }
 
 export function setupProfileReveals(root, gsap) {
   const cleanup = [...root.querySelectorAll(".profile")].map((profile) => {
     const sheet = profile.querySelector(".profile-sheet");
+    let reveal;
     const sequence = gsap.timeline({
       scrollTrigger: {
         trigger: profile,
         start: "top bottom",
         end: "top top",
         scrub: 0.84,
+        onRefresh: () => reveal?.sync(),
       },
     });
     sequence.fromTo(
@@ -511,7 +535,8 @@ export function setupProfileReveals(root, gsap) {
         ease: "sine.inOut",
       },
     );
-    return addProfileReveal(gsap, sequence, profile, 0.54);
+    reveal = addProfileReveal(gsap, sequence, profile, 0.54);
+    return reveal;
   });
-  return () => cleanup.forEach((finish) => finish?.());
+  return () => cleanup.forEach((reveal) => reveal?.destroy());
 }

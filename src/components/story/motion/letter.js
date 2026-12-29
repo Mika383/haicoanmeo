@@ -24,6 +24,8 @@ export function setupLetterOpening(
   const foldDurations = [0.84, 0.94, 0.82];
   const stages = [];
   let activeFace = -1;
+  const editableProfile = [han, hai].find((profile) => profile.hasAttribute("data-own-profile"));
+  const editableStage = editableProfile === han ? 1 : 2;
 
   chapter.classList.add("is-letter-animated");
   const enoughSpace = [han, hai].every((profile) => {
@@ -137,7 +139,7 @@ export function setupLetterOpening(
   // Perspective shortens the visible face further, keeping it inside the stage.
   const easeTravel = (progress) => Math.sin(easeFold(progress) * Math.PI / 2);
   const profiles = [han, hai];
-  const restoreProfiles = [];
+  const profileReveals = [];
   let start = handoffStart + handoffDuration;
   joints.forEach((joint, index) => {
     const duration = foldDurations[index];
@@ -180,7 +182,7 @@ export function setupLetterOpening(
         revealAt,
       );
     } else {
-      restoreProfiles.push(
+      profileReveals.push(
         addProfileReveal(
           gsap,
           sequence,
@@ -210,6 +212,11 @@ export function setupLetterOpening(
       ({ readyAt }, index) =>
         time >= readyAt && time < (stages[index + 1]?.start ?? 0),
     );
+    if (editableProfile) {
+      const flat = time >= stages[editableStage].flatAt && time < (stages[editableStage + 1]?.start ?? Infinity);
+      if (editableProfile.hasAttribute("data-profile-flat") !== flat)
+        editableProfile.toggleAttribute("data-profile-flat", flat);
+    }
     if (nextHint.hidden !== hideHint) nextHint.hidden = hideHint;
   }
   sequence.eventCallback("onUpdate", syncPage);
@@ -224,6 +231,10 @@ export function setupLetterOpening(
     scrub: hasLenis ? true : 0.12,
     anticipatePin: 1,
     invalidateOnRefresh: true,
+    onRefresh() {
+      syncPage();
+      for (const reveal of profileReveals) reveal?.sync();
+    },
   });
   const artwork = prepareSceneArtwork(envelope, "data-envelope-raster", [
     { element: envelope.querySelector(".envelope-back") },
@@ -270,7 +281,8 @@ export function setupLetterOpening(
       faces.forEach((face) => {
         face.inert = false;
       });
-      restoreProfiles.forEach((restore) => restore?.());
+      editableProfile?.removeAttribute("data-profile-flat");
+      profileReveals.forEach((reveal) => reveal?.destroy());
     },
   };
 }

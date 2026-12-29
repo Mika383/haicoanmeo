@@ -5,21 +5,19 @@ import { localCalendarDate } from "@/lib/profile/fields";
 import {
   publicTimeline,
   readHomeSettings,
-  readProfileCards,
+  readHomeProfiles,
 } from "@/lib/story/data";
 import "@/components/story/story.css";
 
 export default async function Home() {
-  const [home, timeline, session] = await Promise.all([
-    readHomeSettings(),
+  const owner = getOwnerSession().then((session) =>
+    session?.user.mustChangePassword === false ? session.user.id : undefined,
+  );
+  const [home, timeline, viewerId, profiles] = await Promise.all([
+    owner.then((id) => readHomeSettings(Boolean(id))),
     publicTimeline(),
-    getOwnerSession(),
-  ]);
-  const viewerId =
-    session?.user.mustChangePassword === false ? session.user.id : undefined;
-  const [people, publicPeople] = await Promise.all([
-    readProfileCards(viewerId),
-    viewerId ? readProfileCards() : undefined,
+    owner,
+    owner.then((id) => readHomeProfiles(id)),
   ]);
   return (
     <StoryHomepage
@@ -27,11 +25,11 @@ export default async function Home() {
       start={home.counterPublic || viewerId ? home.start : ""}
       copy={home.copy}
       photos={home.photos}
-      people={people}
+      people={profiles.cards}
       timeline={timeline}
       navbar={<SiteHeader inOpening />}
-      {...(viewerId && publicPeople && {
-        editorOwner: { id: viewerId, version: home.version, counterPublic: home.counterPublic, publicPeople },
+      {...(viewerId && profiles.ownerProfile && {
+        editorOwner: { id: viewerId, version: home.version, counterPublic: home.counterPublic, profile: profiles.ownerProfile },
       })}
     />
   );

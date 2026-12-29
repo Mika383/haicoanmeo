@@ -2,6 +2,27 @@ export type EditRect = { left: number; right: number; top: number; bottom: numbe
 
 const margin = 12;
 
+export function placeMobileCrop(
+  viewportTop: number,
+  viewportHeight: number,
+  photo: Pick<EditRect, "top" | "bottom"> | undefined,
+  visibleFraction: number,
+  ending = false,
+) {
+  const viewportBottom = viewportTop + viewportHeight;
+  const top = Math.max(viewportTop, Math.min(viewportBottom, photo?.top ?? viewportTop));
+  const bottom = Math.max(top, Math.min(viewportBottom, photo?.bottom ?? viewportTop));
+  const spaceAbove = top - viewportTop;
+  const spaceBelow = viewportBottom - bottom;
+  const above = spaceAbove > spaceBelow;
+  const clear = Math.max(spaceAbove, spaceBelow);
+  const overlap = (bottom - top) * (1 - visibleFraction);
+  // Reserve room for the action row even if the keyboard leaves less room
+  // around the image than the normal overlap allowance can provide.
+  const height = Math.min(viewportHeight, Math.max(ending ? 300 : 128, clear, Math.min(252, clear + overlap)));
+  return { above, height, frameHeight: Math.max(110, height - 142) };
+}
+
 export function editPanelRegions(width: number, height: number, dock?: EditRect) {
   const viewport = { left: margin, top: margin, right: width - margin, bottom: height - margin };
   if (!dock) return [viewport];

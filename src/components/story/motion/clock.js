@@ -107,9 +107,10 @@ export function setupClockScene(root, gsap, ScrollTrigger, stagePaint) {
       "out+=.79",
     );
 
-  sequence.eventCallback("onUpdate", () => {
+  function syncCounter() {
     counter.inert = sequence.progress() < 0.999;
-  });
+  }
+  sequence.eventCallback("onUpdate", syncCounter);
 
   const trigger = ScrollTrigger.create({
     trigger: stage,
@@ -119,6 +120,7 @@ export function setupClockScene(root, gsap, ScrollTrigger, stagePaint) {
     animation: sequence,
     scrub: true,
     invalidateOnRefresh: true,
+    onRefresh: syncCounter,
   });
   const artwork = scene.clientHeight
     ? prepareSceneArtwork(art, "data-clock-raster", [

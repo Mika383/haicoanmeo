@@ -7,6 +7,7 @@ import { setupStoryIndex } from "./index-rail.js";
 import { setupLetterOpening } from "./letter.js";
 import { setupOpening, setupProfileReveals } from "./opening.js";
 import { createPageCurl } from "./page-turn.js";
+import { anchoredMemoryOffset, flatMemoryScroll, isFlatMemoryPosition } from "./memory-position.js";
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
 
@@ -39,7 +40,7 @@ export function mountStoryMotion(root) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const horizontalDistance = () =>
     Math.max(0, track.offsetWidth - viewport.clientWidth);
-  let lenis, bookTrigger, bookTravel, openingScene, letterScene, clockScene;
+  let lenis, bookTrigger, bookTravel, openingScene, letterScene, clockScene, pageCurl;
   let desktopTimeline = false;
   let activeIndex = 0;
   let hasHorizontalTravel = false;
@@ -93,7 +94,7 @@ export function mountStoryMotion(root) {
     const ratio = clamp(index / Math.max(1, memoryCount - 1), 0, 1);
     if (desktopTimeline && bookTrigger)
       goToY(
-        bookTrigger.start + bookTravel.intro + bookTravel.slide * ratio,
+        flatMemoryScroll(bookTrigger.start, bookTravel, ratio),
         immediate,
       );
     else
@@ -146,6 +147,7 @@ export function mountStoryMotion(root) {
       context.strokeStyle = paint;
       context.stroke();
     }
+    pageCurl?.invalidate();
   }
 
   const sizes = new ResizeObserver(drawRibbon);
@@ -242,7 +244,7 @@ export function mountStoryMotion(root) {
         ? undefined
         : setupProfileReveals(root, gsap);
       clockScene = setupClockScene(root, gsap, ScrollTrigger, stagePaint);
-      let pageCurl, album;
+      let album;
 
       if (conditions.tall) {
         book.classList.add("cinematic");
@@ -309,8 +311,10 @@ export function mountStoryMotion(root) {
             0,
             1,
           );
+          if (refresh) pageCurl.invalidate();
           if (nextTurn !== turn || (refresh && nextTurn > 0))
             pageCurl.render(easeTurn(nextTurn));
+          pageCurl.prepare((nextTurn === 0 && position >= bookTravel.intro + bookTravel.slide) || nextTurn === 1);
           turn = nextTurn;
           paper.inert = entrance < 1 || turn > 0;
           ending.inert = turn < 0.94;
@@ -353,6 +357,7 @@ export function mountStoryMotion(root) {
         bookTrigger = undefined;
         album?.cleanup();
         pageCurl?.destroy();
+        pageCurl = undefined;
         track.style.removeProperty("transform");
         desktopTimeline = false;
         paper.inert = false;
@@ -414,16 +419,78 @@ export function mountStoryMotion(root) {
       if (keepWelcome) openingScene?.retainRestingTitle();
       drawRibbon();
     },
-    updateMemories() {
+    captureMemoryView() {
+      const y = window.scrollY;
+      const elapsed = bookTrigger ? y - bookTrigger.start : -1;
+      const flat = bookTrigger && isFlatMemoryPosition(elapsed, bookTravel);
+      const frame = viewport.getBoundingClientRect();
+      const center = (frame.left + frame.right) / 2;
+      let nearest = null;
+      Array.from(memoryList.children).forEach((node, item) => {
+        const card = node.querySelector("[data-edit-memory]");
+        if (!card) return;
+        const { left, right } = card.getBoundingClientRect();
+        if (right <= frame.left || left >= frame.right) return;
+        const distance = Math.abs((left + right) / 2 - center);
+        if (!nearest || distance < nearest.distance)
+          nearest = { id: card.dataset.editMemory, item, left, distance };
+      });
+      return {
+        id: nearest?.id,
+        item: nearest?.item ?? activeIndex,
+        left: nearest?.left,
+        position: index.capturePosition(),
+        flat: Boolean(flat),
+      };
+    },
+    revealMemory(id, bringIntoView = true) {
+      const item = [...memoryList.children].findIndex((node) => node.querySelector("[data-edit-memory]")?.dataset.editMemory === id);
+      if (item < 0) return;
+      if (bringIntoView && bookTrigger && !desktopTimeline &&
+        (window.scrollY < bookTrigger.start + bookTravel.intro || window.scrollY >= bookTrigger.start + bookTravel.turnStart)) {
+        goToY(Math.ceil(bookTrigger.start + bookTravel.intro + 1), true);
+      } else if (bringIntoView && !bookTrigger && (book.getBoundingClientRect().top > innerHeight || book.getBoundingClientRect().bottom < 0)) {
+        goToY(chapterPosition(book), true);
+      }
+      revealItem(item, true);
+      settleScrubbedScenes();
+    },
+    updateMemories(previous) {
       memoryCount = memoryList.children.length;
       hasHorizontalTravel = horizontalDistance() > 1;
-      viewport.scrollLeft = 0;
+      if (!previous) viewport.scrollLeft = 0;
       const inside =
         bookTrigger &&
         window.scrollY >= bookTrigger.start + bookTravel.intro &&
         window.scrollY <= bookTrigger.end;
       drawRibbon();
       ScrollTrigger.refresh();
+      if (previous) {
+        const cards = [...memoryList.querySelectorAll("[data-edit-memory]")];
+        const same = cards.findIndex((card) => card.dataset.editMemory === previous.id);
+        const item = same >= 0 ? same : Math.min(previous.item, Math.max(0, memoryCount - 1));
+        let ratio = item / Math.max(1, memoryCount - 1);
+        const card = cards[item];
+        const distance = horizontalDistance();
+        if (card && previous.left !== undefined && distance > 0) {
+          const offset = anchoredMemoryOffset(card.getBoundingClientRect().left, track.getBoundingClientRect().left,
+            viewport.getBoundingClientRect().left + viewport.clientLeft, previous.left, distance);
+          ratio = offset / distance;
+        }
+        if (!previous.flat) index.restorePosition(previous.position);
+        if (previous.flat && desktopTimeline && bookTrigger) {
+          goToY(flatMemoryScroll(bookTrigger.start, bookTravel, ratio), true);
+        } else if (!desktopTimeline) {
+          if (previous.flat && bookTrigger) {
+            goToY(Math.max(Math.ceil(bookTrigger.start + bookTravel.intro + 1),
+              Math.min(Math.floor(bookTrigger.start + bookTravel.turnStart - 1), window.scrollY)), true);
+          }
+          viewport.scrollTo({ left: distance * ratio, behavior: "instant" });
+        }
+        showProgress(ratio);
+        settleScrubbedScenes();
+        return;
+      }
       if (inside)
         goToY(Math.ceil(bookTrigger.start + bookTravel.intro + 1), true);
       showProgress(0);

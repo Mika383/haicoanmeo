@@ -21,8 +21,11 @@ export function createPageCurl(stage, paper, page, viewport, ribbon) {
     scrollLeft = viewport.scrollLeft;
     const count = Math.max(24, Math.min(52, Math.ceil(width / 27)));
     stripWidth = width / count;
-    const source = page.cloneNode(true);
-    const ribbonImage = new Image();
+    // Keep remote sources inert while preparing the repeated page faces.
+    const template = document.createElement("template");
+    template.innerHTML = page.outerHTML;
+    const source = template.content.firstElementChild;
+    const ribbonImage = source.ownerDocument.createElement("img");
     ribbonImage.className = "ribbon";
     ribbonImage.alt = "";
     ribbonImage.src = ribbon.toDataURL();
@@ -30,8 +33,15 @@ export function createPageCurl(stage, paper, page, viewport, ribbon) {
     source
       .querySelectorAll("[id]")
       .forEach((node) => node.removeAttribute("id"));
-    source.querySelectorAll("img").forEach((image) => {
-      image.loading = "eager";
+    source.querySelectorAll("noscript").forEach((fallback) => fallback.remove());
+    source.querySelectorAll("img[data-album-image]").forEach((image) => {
+      const snapshot = image.dataset.albumSnapshot;
+      image.removeAttribute("data-album-src");
+      if (snapshot) image.src = snapshot;
+      else {
+        image.removeAttribute("src");
+        image.removeAttribute("data-album-decoded");
+      }
     });
     source.style.width = `${width}px`;
     const sourceViewport = source.querySelector(".timeline-viewport");

@@ -20,10 +20,12 @@ import styles from "./route-status.module.css";
 
 const showDelay = 150;
 const minimumVisible = 300;
+type LoadingPresentation = { label: string | null };
 const LoadingContext = createContext<{
   begin: () => () => void;
   push: (href: string) => void;
   returnFocus: (target: HTMLElement, url: string) => void;
+  present: (presentation: LoadingPresentation | null) => void;
 } | null>(null);
 
 export function isSameDocument(href: string) {
@@ -48,6 +50,10 @@ export function useScreenLoading(pending: boolean) {
   usePendingSource(pending, useContext(LoadingContext)?.begin);
 }
 
+export function useLoadingPresentation() {
+  return useContext(LoadingContext)?.present;
+}
+
 export function useLoadingFocusReturn() {
   return useContext(LoadingContext)?.returnFocus;
 }
@@ -61,6 +67,9 @@ export function useLoadingPush() {
 export function LoadingProvider({ children }: { children: ReactNode }) {
   const label = useTranslations("routeStatus")("loading");
   const [announcement, setAnnouncement] = useState<string | null>(null);
+  const [presentation, setPresentation] = useState<LoadingPresentation | null>(null);
+  const [presentationEnded, setPresentationEnded] = useState(false);
+  const presenting = useRef(false);
   const screen = useRef<HTMLDivElement>(null);
   const content = useRef<HTMLDivElement>(null);
   const deferredFocus = useRef<HTMLElement | null>(null);
@@ -78,6 +87,7 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
       if (visibleAt.current !== null) return;
       const show = () => {
         visibleAt.current = performance.now();
+        setPresentationEnded(false);
         setAnnouncement(screen.current?.dataset.label ?? null);
       };
       const remaining = showDelay - (now - startedAt.current);
@@ -118,6 +128,21 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
     };
   }, [schedule]);
 
+  const present = useCallback((next: LoadingPresentation | null) => {
+    if (next !== null && !presenting.current) {
+      // The destination has mounted. Consume the wait that led to this page.
+      tasks.current.clear();
+      clearTimeout(timer.current);
+      visibleAt.current = null;
+      setAnnouncement(null);
+      setPresentationEnded(false);
+    } else if (next === null && presenting.current) {
+      setPresentationEnded(true);
+    }
+    presenting.current = next !== null;
+    setPresentation(next);
+  }, []);
+
   usePendingSource(navigating, begin);
 
   const push = useCallback(
@@ -137,8 +162,8 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
     else target.focus({ preventScroll: true });
   }, []);
   const controls = useMemo(
-    () => ({ begin, push, returnFocus }),
-    [begin, push, returnFocus],
+    () => ({ begin, push, returnFocus, present }),
+    [begin, push, returnFocus, present],
   );
 
   useLayoutEffect(() => {
@@ -156,7 +181,8 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
     };
   }, []);
 
-  const visible = announcement !== null;
+  const visible = presentation === null && announcement !== null;
+  const overlayLabel = presentation === null ? announcement : presentation.label;
   useLayoutEffect(() => {
     const page = content.current;
     if (!visible || !page) return;
@@ -215,19 +241,21 @@ export function LoadingProvider({ children }: { children: ReactNode }) {
       <div
         ref={screen}
         className={styles.overlay}
-        data-visible={visible}
+        data-visible={overlayLabel !== null}
+        data-presentation={presentation === null ? undefined : ""}
+        data-presentation-ended={presentationEnded && overlayLabel === null ? "" : undefined}
         data-label={label}
       >
         <div className={styles.loadingCopy}>
           <span aria-hidden="true" className={styles.spinner} />
-          <span aria-hidden={visible || undefined}>{announcement ?? label}</span>
+          <span aria-hidden={overlayLabel !== null || undefined}>{overlayLabel ?? label}</span>
         </div>
       </div>
       <div ref={content} className={styles.content}>
         {children}
       </div>
       <span role="status" aria-live="polite" className="sr-only">
-        {announcement}
+        {presentation === null ? announcement : null}
       </span>
     </LoadingContext.Provider>
   );

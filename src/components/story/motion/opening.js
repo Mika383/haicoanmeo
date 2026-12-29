@@ -1,3 +1,5 @@
+import { setupWelcomeWords } from "./welcome-words.js";
+
 export function setupOpening(root, gsap, ScrollTrigger, goToY) {
   const opening = root.querySelector(".opening");
   const stage = opening.querySelector(".opening-stage");
@@ -6,6 +8,9 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
   const control = blind.querySelector(".blind-control");
   const pullButton = control.querySelector("button");
   const title = opening.querySelector("#welcome-title");
+  const eyebrow = opening.querySelector(".welcome-eyebrow");
+  const bar = opening.querySelector(".site-bar");
+  const words = setupWelcomeWords(title, gsap);
   const eventScope = new AbortController();
   const slatCount = 20;
   const stackPitch = 3;
@@ -14,6 +19,10 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
   let blindHeight = 0;
   let slatHeight = 0;
   let focusTitle = false;
+  let keyboardReveal = false;
+  let titleOffset = 0;
+  let settleTitle = true;
+  let titleCovered = true;
   let gesture;
   let cancelClick = false;
 
@@ -43,8 +52,11 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
   const pull = { progress: 0 };
   function renderBlind() {
     const lift = pull.progress;
+    const wasHidden = blind.hidden;
     if (lift >= 0.9995) {
       blind.hidden = true;
+      if (!wasHidden && !ScrollTrigger.isRefreshing)
+        updateTitle(titleOffset, settleTitle);
       return;
     }
     blind.hidden = false;
@@ -65,6 +77,8 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
     control.hidden = lift > 0.32 && !gesture;
     control.style.transform = `translateY(${-lift * Math.min(blindHeight * 0.55, 280)}px)`;
     control.style.opacity = `${Math.max(0, 1 - lift * 3.1)}`;
+    if (wasHidden && !ScrollTrigger.isRefreshing)
+      updateTitle(titleOffset, settleTitle);
   }
 
   measure();
@@ -123,45 +137,124 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
       arrival + 0.1,
     );
   });
-  const reveal = (selector, at, duration = 0.14, distance = 19) => {
-    sequence.fromTo(
+  const reveal = (timeline, selector, at, duration = 0.14, distance = 19) => {
+    timeline.fromTo(
       opening.querySelector(selector),
       { autoAlpha: 0, y: distance },
       { autoAlpha: 1, y: 0, duration, ease: "power2.out" },
       at,
     );
   };
-  reveal(".site-bar", 0.7, 0.09, -12);
-  reveal(".welcome-copy .eyebrow", 0.7, 0.08);
-  reveal("#welcome-title", 0.76, 0.09);
-  reveal(".cover-photo", 0.83, 0.12, 25);
-  reveal(".hero-byline", 0.89, 0.07);
-  reveal(".welcome-copy .button", 0.935, 0.065);
-  sequence.eventCallback("onUpdate", () => {
-    if (focusTitle && sequence.time() > 0.81) {
-      title.focus({ preventScroll: true });
-      focusTitle = false;
+  reveal(sequence, ".site-bar", 0.7, 0.09, -12);
+  const tail = gsap.timeline();
+  reveal(tail, ".cover-photo", 0, 0.12, 25);
+  reveal(tail, ".hero-byline", 0.06, 0.07);
+  reveal(tail, ".welcome-copy .button", 0.105, 0.065);
+  const hold = gsap.to({}, { duration: 1 });
+  sequence.add(tail, 0.83).add(hold, 0);
+
+  let baseTravel, extraTravel, firstWord, spacing, wordCount, dropHeight;
+  let lastEyebrow;
+  const keyboardStop = () => Math.round(baseTravel * 0.82);
+
+  function measureTitle() {
+    baseTravel = Math.max(1740, blindHeight * 2.12);
+    const viewportHeight = Math.min(blindHeight, window.innerHeight);
+    extraTravel = Math.floor(viewportHeight * 0.55);
+    const clearance =
+      title.getBoundingClientRect().top - bar.getBoundingClientRect().bottom;
+    dropHeight = Math.max(
+      0,
+      Math.min(
+        120,
+        viewportHeight * 0.125,
+        stage.clientWidth * 0.16,
+        clearance - 18,
+      ),
+    );
+    wordCount = title.querySelectorAll("[data-welcome-word]").length;
+    firstWord = Math.ceil(baseTravel * 0.742);
+    spacing = Math.min(
+      viewportHeight * (66 / 900),
+      (viewportHeight * 0.4) / Math.max(1, wordCount - 1),
+    );
+    const lastWord = firstWord + spacing * Math.max(0, wordCount - 1);
+    tail.startTime(Math.max(0.83, (lastWord + 12) / baseTravel));
+    hold.duration(1 + extraTravel / baseTravel);
+  }
+  measureTitle();
+  words.measure(dropHeight);
+
+  const clamp = (value) => Math.min(1, Math.max(0, value));
+
+  function updateTitle(offset, immediate = false) {
+    titleOffset = offset;
+    settleTitle = immediate;
+    const covered = !blind.hidden || root.hasAttribute("data-album-loading");
+    const progress = covered ? 0 : clamp((offset / baseTravel - 0.7) / 0.038);
+    if (progress !== lastEyebrow) {
+      eyebrow.style.opacity = progress ? "1" : "0";
+      eyebrow.style.clipPath =
+        progress === 1
+          ? "none"
+          : `inset(-.6em ${100 * (1 - progress)}% -.6em -.15em)`;
+      eyebrow.style.transform =
+        progress === 1 ? "" : `translateY(${5 * (1 - progress)}px)`;
+      lastEyebrow = progress;
     }
-  });
+    if (covered) {
+      if (!titleCovered) words.update(0, true);
+      titleCovered = true;
+      keyboardReveal = false;
+      return;
+    }
+    titleCovered = false;
+    const count =
+      offset < firstWord
+        ? 0
+        : Math.min(wordCount, Math.floor((offset - firstWord) / spacing) + 1);
+    if (offset < keyboardStop() - 1 || count === wordCount)
+      keyboardReveal = false;
+    if (!immediate && focusTitle && offset >= keyboardStop() - 1) {
+      // Keep the original keyboard scroll destination and reveal the whole heading for focus.
+      focusTitle = false;
+      keyboardReveal = true;
+      words.update(wordCount, true);
+      title.focus({ preventScroll: true });
+      return;
+    }
+    words.update(keyboardReveal ? wordCount : count, immediate);
+  }
 
   const trigger = ScrollTrigger.create({
     trigger: opening,
     pin: stage,
     start: "top top",
-    end: () => `+=${Math.max(1740, blindHeight * 2.12)}`,
+    end: () => `+=${baseTravel + extraTravel}`,
     animation: sequence,
     scrub: 0.82,
     anticipatePin: 1,
     invalidateOnRefresh: true,
-    onRefreshInit: measure,
-    onRefresh: renderBlind,
+    onRefreshInit() {
+      measure();
+      measureTitle();
+    },
+    onRefresh(self) {
+      // The pin has its refreshed width, so measure the final word wrapping.
+      words.measure(dropHeight);
+      renderBlind();
+      updateTitle(self.scroll() - self.start, true);
+    },
+    onUpdate(self) {
+      if (!ScrollTrigger.isRefreshing) updateTitle(self.scroll() - self.start);
+    },
   });
 
   function openBalcony(focus = false) {
     focusTitle = focus;
-    const progress = focus ? 0.82 : 0.7;
+    keyboardReveal = false;
     goToY(
-      trigger.start + (trigger.end - trigger.start) * progress,
+      trigger.start + (focus ? keyboardStop() : baseTravel * 0.7),
       false,
       1.85,
     );
@@ -197,7 +290,7 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
       const distance = gesture.startY - event.clientY;
       if (Math.abs(distance) < 7 && !gesture.dragged) return;
       gesture.dragged = true;
-      const curtainTravel = (trigger.end - trigger.start) * curtainLength;
+      const curtainTravel = baseTravel * curtainLength;
       const next =
         gesture.scrollY + (distance * curtainTravel) / (blindHeight * 0.45);
       goToY(
@@ -231,12 +324,33 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
     { signal: eventScope.signal },
   );
 
-  return () => {
-    eventScope.abort();
-    slatLayer.replaceChildren();
-    opening.classList.remove("is-animated");
-    blind.hidden = false;
-    control.hidden = false;
+  return {
+    syncPosition(y) {
+      focusTitle = false;
+      keyboardReveal = false;
+      const offset = y - trigger.start;
+      titleOffset = offset;
+      settleTitle = true;
+      if (offset >= baseTravel * 0.7 && offset <= trigger.end - trigger.start) {
+        sequence.progress(clamp(offset / (trigger.end - trigger.start)), true);
+        renderBlind();
+      }
+      updateTitle(offset, true);
+    },
+    cleanup() {
+      eventScope.abort();
+      words.cleanup();
+      for (const property of ["opacity", "clip-path", "transform"])
+        eyebrow.style.removeProperty(property);
+      slatLayer.replaceChildren();
+      opening.classList.remove("is-animated");
+      blind.hidden = false;
+      control.hidden = false;
+      blind.style.removeProperty("--blind-height");
+      blind.style.removeProperty("--slat-height");
+      control.style.removeProperty("transform");
+      control.style.removeProperty("opacity");
+    },
   };
 }
 

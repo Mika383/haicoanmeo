@@ -4,13 +4,14 @@ import { useLocale, useTranslations } from "next-intl";
 import {
   Component,
   useEffect,
+  useLayoutEffect,
   useRef,
   useState,
   type CSSProperties,
   type ReactNode,
   type RefObject,
 } from "react";
-import { LoadingInline } from "@/components/loading-screen";
+import { LoadingInline, useLoadingPresentation } from "@/components/loading-screen";
 import {
   Dialog,
   DialogContent,
@@ -30,6 +31,8 @@ import {
   type TimelinePage,
 } from "@/lib/story/fields";
 import { AlbumRoom } from "./album-room";
+import { AlbumImage } from "./album-image";
+import { prepareAlbum } from "./album-preparation";
 import {
   CounterChapter,
   LetterChapter,
@@ -90,6 +93,8 @@ export function StoryHomepage({
   const locale = useLocale();
   const root = useRef<HTMLDivElement>(null);
   const motion = useRef<StoryMotion>(null);
+  const assets = useRef<ReturnType<typeof prepareAlbum>>(null);
+  const presentLoading = useLoadingPresentation();
   const focus = useRef<HTMLElement | null>(null);
   const detailRequest = useRef<AbortController | null>(null);
   const [displayDate, setDisplayDate] = useState(today);
@@ -103,6 +108,8 @@ export function StoryHomepage({
   const [memoryTitle, setMemoryTitle] = useState<string | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [preparation, setPreparation] = useState<number | null>(null);
+  const [announcement, setAnnouncement] = useState<string | null>(null);
 
   const heading = (key: HomeCopySlot) => copy[key] || t(key);
   const one: ProfileCard = people.find(
@@ -135,11 +142,7 @@ export function StoryHomepage({
     full: photos.logoFull?.url ?? "/brand/logo-full.webp",
   };
   const style = {
-    "--story-logo": `url("${logos.full}")`,
-    ...(photos.motif ? { "--story-motif": `url("${photos.motif.url}")` } : {}),
-    ...(photos.ending
-      ? { "--story-ending": `url("${photos.ending.url}")` }
-      : {}),
+    "--story-motif-source": `url("${photos.motif?.url ?? "/story/story-icons.webp"}")`,
   } as CSSProperties;
   const formatted = new Intl.DateTimeFormat(locale, {
     dateStyle: "medium",
@@ -161,18 +164,39 @@ export function StoryHomepage({
   const playLabel = t("playBackground");
   const pauseLabel = t("pauseBackground");
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (!root.current) return;
     const element = root.current;
+    presentLoading?.({ label: null });
+    const preparation = prepareAlbum(element, (progress) => {
+      setPreparation(progress?.curtain ? progress.percent : null);
+      if (progress) {
+        presentLoading?.({
+          label: progress.curtain ? null : element.dataset.albumLabel ?? null,
+        });
+      } else {
+        presentLoading?.(null);
+      }
+    }, () => {
+      motion.current?.finishStartup();
+      setAnnouncement(element.dataset.albumReady ?? null);
+    });
+    assets.current = preparation;
+    queueMicrotask(() => {
+      if (assets.current === preparation) setAnnouncement(element.dataset.albumLabel ?? null);
+    });
     element.removeAttribute("data-motion-pending");
     const mounted = mountStoryMotion(element);
     motion.current = mounted;
     return () => {
+      preparation.destroy();
+      assets.current = null;
+      presentLoading?.(null);
       mounted.destroy();
       motion.current = null;
       detailRequest.current?.abort();
     };
-  }, []);
+  }, [presentLoading]);
 
   useEffect(() => {
     const ticker = window.setInterval(
@@ -184,6 +208,7 @@ export function StoryHomepage({
 
   useEffect(() => {
     motion.current?.updateMemories();
+    assets.current?.loadBackground();
   }, [page]);
 
   async function movePage(direction: "back" | "next") {
@@ -262,18 +287,24 @@ export function StoryHomepage({
       ref={root}
       style={style}
       data-motion-pending
+      data-album-label={t("albumPreparing")}
+      data-album-ready={t("albumReady")}
       data-scroll-label={scrollLabel}
       data-swipe-label={swipeLabel}
       data-play-label={playLabel}
       data-pause-label={pauseLabel}
     >
-      <noscript>
-        <style>
-          {
-            ".story-app[data-motion-pending] .opening-blind { display: none !important; }"
-          }
-        </style>
-      </noscript>
+      <noscript dangerouslySetInnerHTML={{
+        __html: `<style>
+          .story-app[data-motion-pending] .opening-blind,
+          .story-app img[data-album-src] { display: none !important; }
+          .story-app img[data-album-essential] { opacity: 1; }
+          .story-app { --story-motif: var(--story-motif-source); --album-motif-visibility: 1; }
+        </style>`,
+      }} />
+      <span className="sr-only" role="status" aria-live="polite">
+        {announcement}
+      </span>
       <aside className="story-index" aria-label={t("index")}>
         <div
           className="story-scrollbar"
@@ -309,8 +340,10 @@ export function StoryHomepage({
           heading={heading}
           names={names}
           logo={logos.full}
+          motif={photos.motif?.url ?? "/story/story-icons.webp"}
           cover={photos.cover}
           navbar={navbar}
+          preparation={preparation === null ? null : t("albumPreparationProgress", { percent: preparation })}
         />
         <LetterChapter
           heading={heading}
@@ -358,11 +391,11 @@ export function StoryHomepage({
         >
           <div className="book-stage">
             <AlbumRoom
-              logo={logos.full}
               coverTitle={t("timelineCover")}
               openHint={t("scrollToOpen")}
             />
             <div className="book-paper">
+              <div className="album-page-surface" aria-hidden="true" />
               <div className="timeline-page">
                 <div className="timeline-heading content-width">
                   <p className="eyebrow">{t("timelineEyebrow")}</p>
@@ -400,6 +433,7 @@ export function StoryHomepage({
                             }
                           >
                             <Photo
+                              phase="background"
                               photo={entry.cover}
                               width={360}
                               height={255}
@@ -487,6 +521,9 @@ export function StoryHomepage({
               id="ending"
               aria-labelledby="ending-title"
             >
+              {photos.ending && (
+                <AlbumImage phase="background" className="ending-photo" src={photos.ending.url} alt="" />
+              )}
               <div className="ending-copy">
                 <h2 id="ending-title">
                   {heading("ending")}
@@ -504,7 +541,7 @@ export function StoryHomepage({
           id="thanks"
           aria-labelledby="thanks-title"
         >
-          <img src={logos.icon} width={96} height={80} loading="lazy" alt="" />
+          <img src={logos.icon} width={96} height={80} loading="lazy" alt="" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
           <h2 id="thanks-title">
             {heading("thanks")}
             <br />
@@ -556,6 +593,7 @@ export function StoryHomepage({
                     key={photo.id}
                     src={photo.url}
                     alt={photo.alt}
+                    onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
                     className="max-h-[45dvh] w-full rounded-lg object-contain"
                   />
                 ))}
@@ -593,8 +631,10 @@ export function StoryHomepage({
               </p>
               {memory.photos[photoIndex] && (
                 <img
+                  key={memory.photos[photoIndex].id}
                   src={memory.photos[photoIndex].url}
                   alt={memory.photos[photoIndex].alt}
+                  onError={(event) => { event.currentTarget.style.visibility = "hidden"; }}
                   className="max-h-[45dvh] w-full rounded-lg bg-muted object-contain"
                 />
               )}

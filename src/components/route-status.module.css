@@ -149,18 +149,26 @@
   transition-delay: 0s;
 }
 
-.overlay:not([data-managed])[data-visible="false"] {
+.overlay[data-visible="false"]:has(+ .content .story-app) {
+  pointer-events: none;
+}
+
+.overlay:not([data-managed], [data-presentation])[data-visible="false"] {
   transition-delay: 300ms, 420ms;
 }
 
-.overlay:not([data-managed]):has(+ .content [data-route-loading]) {
+.overlay[data-presentation-ended][data-visible="false"] {
+  transition: none;
+}
+
+.overlay:not([data-managed], [data-presentation]):has(+ .content [data-route-loading]) {
   visibility: visible;
   opacity: 1;
   transition-delay: 150ms;
 }
 
 @starting-style {
-  .overlay:not([data-managed]):has(+ .content [data-route-loading]) {
+  .overlay:not([data-managed], [data-presentation]):has(+ .content [data-route-loading]) {
     visibility: hidden;
     opacity: 0;
   }

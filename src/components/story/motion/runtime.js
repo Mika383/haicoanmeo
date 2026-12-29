@@ -9,35 +9,15 @@ import { setupOpening, setupProfileReveals } from "./opening.js";
 import { createPageCurl } from "./page-turn.js";
 
 const clamp = (value, min, max) => Math.min(Math.max(value, min), max);
-let initialNavigationHandled = false;
+
+/** @param {ScrollRestoration} mode */
+export function setStoryScrollRestoration(mode) {
+  gsap.registerPlugin(ScrollTrigger);
+  ScrollTrigger.clearScrollMemory(mode);
+}
 
 export function mountStoryMotion(root) {
   gsap.registerPlugin(ScrollTrigger);
-  const [navigation] = performance.getEntriesByType("navigation");
-  const restartAtTop =
-    !initialNavigationHandled &&
-    navigation?.type === "reload" &&
-    new URL(navigation.name).pathname === window.location.pathname;
-  initialNavigationHandled = true;
-
-  if (restartAtTop) {
-    const { pathname, search, hash } = window.location;
-    if (hash) history.replaceState(history.state, "", pathname + search);
-
-    // Keep the browser from restoring the previous position during startup.
-    if (!navigation.loadEventEnd) {
-      const restoreMode = history.scrollRestoration;
-      ScrollTrigger.clearScrollMemory("manual");
-      window.addEventListener(
-        "pageshow",
-        () => {
-          requestAnimationFrame(() => ScrollTrigger.clearScrollMemory(restoreMode));
-        },
-        { once: true },
-      );
-    }
-    window.scrollTo({ top: 0, left: 0, behavior: "instant" });
-  }
 
   const events = new AbortController();
   const signal = events.signal;
@@ -59,9 +39,10 @@ export function mountStoryMotion(root) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const horizontalDistance = () =>
     Math.max(0, track.offsetWidth - viewport.clientWidth);
-  let lenis, bookTrigger, bookTravel, letterScene, clockScene;
+  let lenis, bookTrigger, bookTravel, openingScene, letterScene, clockScene;
   let desktopTimeline = false;
   let activeIndex = 0;
+  let hasHorizontalTravel = false;
   let memoryCount = memoryList.children.length;
 
   function syncHint() {
@@ -71,6 +52,8 @@ export function mountStoryMotion(root) {
   }
 
   function goToY(y, immediate = false, duration = 0.82) {
+    if (root.hasAttribute("data-album-loading")) return;
+    if (immediate) openingScene?.syncPosition(y);
     if (lenis) lenis.scrollTo(y, { immediate, duration });
     else
       window.scrollTo({
@@ -103,7 +86,7 @@ export function mountStoryMotion(root) {
     );
     previousButton.disabled = activeIndex === 0;
     nextButton.disabled = activeIndex >= memoryCount - 1;
-    turnLink.hidden = ratio < 0.985 && horizontalDistance() > 1;
+    turnLink.hidden = ratio < 0.985 && hasHorizontalTravel;
   }
 
   function revealItem(index, immediate = false) {
@@ -235,34 +218,30 @@ export function mountStoryMotion(root) {
           syncTouch: false,
           smoothWheel: true,
           virtualScroll: ({ deltaY, event }) => {
+            if (root.hasAttribute("data-album-loading")) return false;
             if (
               event.target instanceof Element &&
               event.target.closest('[role="dialog"]')
             )
               return false;
             if (event.type !== "wheel") return true;
-            const y = window.scrollY;
-            const intro =
-              bookTrigger &&
-              Math.max(y, y + deltaY) >= bookTrigger.start &&
-              Math.min(y, y + deltaY) <= bookTrigger.start + bookTravel.intro;
-            return !(intro || clockScene?.usesNativeWheel(deltaY));
+            return !clockScene?.usesNativeWheel(deltaY);
           },
         });
         lenis.on("scroll", ScrollTrigger.update);
         tick = (seconds) => lenis?.raf(seconds * 1000);
         gsap.ticker.add(tick);
       }
-      const cleanOpening = conditions.tall
+      openingScene = conditions.tall
         ? setupOpening(root, gsap, ScrollTrigger, goToY)
         : undefined;
       letterScene = conditions.tall
-        ? setupLetterOpening(root, gsap, ScrollTrigger, Boolean(lenis))
+        ? setupLetterOpening(root, gsap, ScrollTrigger, Boolean(lenis), stagePaint)
         : undefined;
       const cleanProfiles = letterScene
         ? undefined
         : setupProfileReveals(root, gsap);
-      clockScene = setupClockScene(root, gsap, ScrollTrigger);
+      clockScene = setupClockScene(root, gsap, ScrollTrigger, stagePaint);
       let pageCurl, album;
 
       if (conditions.tall) {
@@ -271,16 +250,19 @@ export function mountStoryMotion(root) {
         syncHint();
         paper.inert = true;
         ending.inert = true;
-        album = setupAlbumEntrance(gsap, stage, timelinePage);
+        album = setupAlbumEntrance(gsap, stage, paper, timelinePage);
         pageCurl = createPageCurl(stage, paper, timelinePage, viewport, ribbon);
         let distance = 0;
         let entrance = 0;
         let turn = 0;
+        let lastSlide = -1;
         const playhead = { progress: 0 };
         const moveTrack = gsap.quickSetter(track, "x", "px");
         const easeTurn = gsap.parseEase("sine.inOut");
         function measure() {
           distance = horizontalDistance();
+          hasHorizontalTravel = distance > 1;
+          lastSlide = -1;
           const intro = Math.max(1500, stage.clientHeight * 2.18);
           const slide =
             desktopTimeline && distance > 1
@@ -295,7 +277,6 @@ export function mountStoryMotion(root) {
             turnLength,
             total: turnStart + turnLength + 100,
           };
-          album.refresh();
         }
         measure();
         function renderEntrance(trigger, refresh = false) {
@@ -304,11 +285,12 @@ export function mountStoryMotion(root) {
             0,
             1,
           );
-          if (refresh || next !== entrance) album.render(next);
+          if (refresh) album.refresh(next);
+          else if (next !== entrance) album.render(next);
           entrance = next;
           paper.inert = entrance < 1 || turn > 0;
         }
-        function renderBook() {
+        function renderBook(refresh = false) {
           const position = playhead.progress * bookTravel.total;
           if (desktopTimeline) {
             const slide = clamp(
@@ -316,15 +298,20 @@ export function mountStoryMotion(root) {
               0,
               1,
             );
-            moveTrack(-distance * slide);
-            showProgress(slide);
+            if (slide !== lastSlide) {
+              lastSlide = slide;
+              moveTrack(-distance * slide);
+              showProgress(slide);
+            }
           }
-          turn = clamp(
+          const nextTurn = clamp(
             (position - bookTravel.turnStart) / bookTravel.turnLength,
             0,
             1,
           );
-          pageCurl.render(easeTurn(turn));
+          if (nextTurn !== turn || (refresh && nextTurn > 0))
+            pageCurl.render(easeTurn(nextTurn));
+          turn = nextTurn;
           paper.inert = entrance < 1 || turn > 0;
           ending.inert = turn < 0.94;
         }
@@ -347,13 +334,14 @@ export function mountStoryMotion(root) {
           onUpdate: renderEntrance,
           onRefresh(trigger) {
             renderEntrance(trigger, true);
-            renderBook();
+            renderBook(true);
           },
         });
       }
 
       return () => {
-        cleanOpening?.();
+        openingScene?.cleanup();
+        openingScene = undefined;
         cleanProfiles?.();
         letterScene?.cleanup();
         clockScene?.cleanup();
@@ -383,13 +371,10 @@ export function mountStoryMotion(root) {
   );
   const drift = setupDrift(root, reduce, signal);
   const initialFrame = requestAnimationFrame(() => {
-    if (restartAtTop) goToY(0, true);
     drawRibbon();
     ScrollTrigger.refresh();
-    showProgress(0);
-
-    const chapter = document.getElementById(window.location.hash.slice(1));
-    if (chapter && root.contains(chapter)) goToY(chapterPosition(chapter), true);
+    hasHorizontalTravel = horizontalDistance() > 1;
+    if (!desktopTimeline) showProgress(0);
   });
   document.fonts?.ready.then(() => {
     if (!signal.aborted) {
@@ -398,7 +383,25 @@ export function mountStoryMotion(root) {
     }
   });
 
+  function settleScrubbedScenes() {
+    ScrollTrigger.update();
+    for (const trigger of ScrollTrigger.getAll()) {
+      if (!root.contains(trigger.trigger)) continue;
+      const tween = trigger.getTween();
+      if (typeof tween?.progress === "function") tween.progress(1);
+    }
+  }
+
   return {
+    finishStartup() {
+      ScrollTrigger.refresh();
+      lenis?.resize();
+      const chapter = document.getElementById(window.location.hash.slice(1));
+      if (chapter && root.contains(chapter)) {
+        goToY(chapterPosition(chapter), true);
+        settleScrubbedScenes();
+      }
+    },
     capturePosition: index.capturePosition,
     updateLanguage(position) {
       syncHint();
@@ -406,17 +409,13 @@ export function mountStoryMotion(root) {
       ScrollTrigger.refresh();
       lenis?.resize();
       index.restorePosition(position);
-      ScrollTrigger.update();
       // Bring scrubbed scenes to the restored scroll position in this frame.
-      for (const trigger of ScrollTrigger.getAll()) {
-        if (!root.contains(trigger.trigger)) continue;
-        const tween = trigger.getTween();
-        if (typeof tween?.progress === "function") tween.progress(1);
-      }
+      settleScrubbedScenes();
       drawRibbon();
     },
     updateMemories() {
       memoryCount = memoryList.children.length;
+      hasHorizontalTravel = horizontalDistance() > 1;
       viewport.scrollLeft = 0;
       const inside =
         bookTrigger &&
@@ -436,6 +435,44 @@ export function mountStoryMotion(root) {
       index.destroy();
       motion.revert();
     },
+  };
+}
+
+function stagePaint(ScrollTrigger, trigger, groups) {
+  const scope = new AbortController();
+  const active = new Set();
+
+  function update() {
+    const y = window.scrollY;
+    const height = window.innerHeight;
+    if (!height || trigger.end <= trigger.start) return;
+    for (const group of groups) {
+      const wasActive = active.has(group);
+      // Keep nearby layers through small reversals at the entry or exit boundary.
+      const margin = wasActive ? height * 0.5 : 0;
+      const end = trigger.start + (trigger.end - trigger.start) * group.end;
+      const within =
+        y >= trigger.start - height * group.lead - margin &&
+        y <= end + height * group.tail + margin;
+      if (within === wasActive) continue;
+      if (within) active.add(group);
+      else active.delete(group);
+      group.setActive(within);
+    }
+  }
+
+  window.addEventListener("scroll", update, {
+    passive: true,
+    signal: scope.signal,
+  });
+  ScrollTrigger.addEventListener("refresh", update);
+  update();
+
+  return () => {
+    scope.abort();
+    ScrollTrigger.removeEventListener("refresh", update);
+    for (const group of active) group.setActive(false);
+    active.clear();
   };
 }
 

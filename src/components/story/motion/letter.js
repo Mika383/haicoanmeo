@@ -1,6 +1,9 @@
 import { addProfileReveal } from "./opening.js";
+import { prepareSceneArtwork } from "./clock.js";
 
-export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
+export function setupLetterOpening(
+  root, gsap, ScrollTrigger, hasLenis, stagePaint,
+) {
   const chapter = root.querySelector("#about-us");
   const stage = chapter.querySelector(".letter-stage");
   const envelope = stage.querySelector(".letter-object");
@@ -50,7 +53,7 @@ export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
     .addLabel("unseal", 0)
     .to(
       seal,
-      { autoAlpha: 0, y: -14, scale: 0.92, duration: 0.22 },
+      { opacity: 0, y: -14, scale: 0.92, duration: 0.22 },
       "unseal",
     )
     .to(
@@ -67,8 +70,8 @@ export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
     .addLabel("pull", pullStart)
     .fromTo(
       sheet,
-      { autoAlpha: 0 },
-      { autoAlpha: 1, duration: 0.16 },
+      { opacity: 0 },
+      { opacity: 1, duration: 0.16 },
       "pull",
     )
     .set(flap, { zIndex: 1 }, "pull")
@@ -86,7 +89,7 @@ export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
         ".envelope-back, .envelope-pocket, .envelope-flap",
       ),
       {
-        autoAlpha: 0,
+        opacity: 0,
         y: 28,
         duration: 0.3,
       },
@@ -127,7 +130,7 @@ export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
       "expand",
     )
     .to(pages, { autoAlpha: 1, duration: handoffDuration }, handoffStart)
-    .set(envelope, { autoAlpha: 0 }, ">");
+    .set(envelope, { opacity: 0 }, ">");
 
   const easeFold = gsap.parseEase("sine.inOut");
   // Move the hinge by the projected height of the fold without perspective.
@@ -222,6 +225,29 @@ export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
     anticipatePin: 1,
     invalidateOnRefresh: true,
   });
+  const artwork = prepareSceneArtwork(envelope, "data-envelope-raster", [
+    { element: envelope.querySelector(".envelope-back") },
+    {
+      element: envelope.querySelector(".envelope-pocket"),
+      faces: ["::before", "::after"],
+    },
+    { element: flap.querySelector(".envelope-flap-face"), bleed: 12 },
+  ]);
+  const releasePaint = stagePaint(ScrollTrigger, trigger, [
+    { lead: 3.4, end: 0.35, tail: 0.8, setActive: artwork.setActive },
+    {
+      lead: 2.2,
+      end: 0.35,
+      tail: 0.8,
+      setActive: (active) => stage.toggleAttribute("data-envelope-shell", active),
+    },
+    {
+      lead: 1.55,
+      end: 0.35,
+      tail: 0.65,
+      setActive: (active) => stage.toggleAttribute("data-envelope-sheet", active),
+    },
+  ]);
 
   const positionAt = (time) =>
     Math.min(
@@ -237,6 +263,8 @@ export function setupLetterOpening(root, gsap, ScrollTrigger, hasLenis) {
       return undefined;
     },
     cleanup() {
+      releasePaint();
+      artwork.destroy();
       chapter.classList.remove("is-letter-animated");
       nextHint.hidden = true;
       faces.forEach((face) => {

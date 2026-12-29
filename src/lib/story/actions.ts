@@ -3,16 +3,18 @@
 import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { Prisma } from "@/generated/prisma/client";
-import { requireOwner } from "@/lib/auth/server";
+import { getOwnerSession, requireOwner } from "@/lib/auth/server";
 import { getPrisma } from "@/lib/prisma";
-import { sharedMediaFilter } from "./data";
+import { localCalendarDate } from "@/lib/profile/fields";
+import { homeTextRevision, sharedMediaFilter } from "./data";
 import {
   calendarDate,
   homeCopySlots,
   homeImageSlots,
   profileFields,
+  type HomeTextRevision,
 } from "./fields";
-import { imageInput, jsonInput, version } from "./form-values";
+import { homeCopyInput, homeCopyValue, imageInput, jsonInput, storyDate as date, version } from "./form-values";
 
 export type StoryFormState = {
   status: "idle" | "saved" | "invalid" | "stale" | "failed";
@@ -25,7 +27,6 @@ type SavedStatus = "saved" | "invalid" | "stale";
 const nullableAsset = z
   .union([z.uuid(), z.literal("")])
   .transform((value) => value || null);
-const date = z.iso.date().refine((value) => value >= "0100-01-01");
 const profileText = z.string().trim().max(300);
 
 async function usableAssets(
@@ -72,7 +73,7 @@ export async function saveHome(
       copy: z.array(
         z.object({
           key: z.enum(homeCopySlots),
-          value: z.string().trim().max(500),
+          value: homeCopyValue,
         }),
       ),
       images: z.array(
@@ -158,6 +159,70 @@ export async function saveHome(
     return { status, version: settings.version + 1, href: "/" };
   } catch (error) {
     return failed(error, "save-home");
+  }
+}
+
+export type HomeTextSave =
+  | { status: "saved" | "stale"; latest: HomeTextRevision }
+  | { status: "expired" | "invalid" | "failed" };
+
+const homeTextPatch = z.strictObject({
+  ownerId: z.string(),
+  version: z.number().int().nonnegative(),
+  copy: homeCopyInput.optional(),
+  start: date.refine((value) => value <= localCalendarDate()).optional(),
+}).refine(({ copy, start }) => start !== undefined || Boolean(Object.keys(copy ?? {}).length));
+
+export async function saveHomeText(input: unknown): Promise<HomeTextSave> {
+  try {
+    const session = await getOwnerSession();
+    if (session?.user.mustChangePassword !== false) return { status: "expired" };
+    const parsed = homeTextPatch.safeParse(input);
+    if (!parsed.success) return { status: "invalid" };
+    const patch = parsed.data;
+    if (patch.ownerId !== session.user.id) return { status: "expired" };
+
+    const db = getPrisma();
+    const saved = await db.$transaction(async (tx): Promise<HomeTextSave | null> => {
+      const current = await tx.homeSettings.findUniqueOrThrow({ where: { id: 1 } });
+      if (current.version !== patch.version)
+        return { status: "stale", latest: homeTextRevision(current) };
+
+      const copy = current.copy && typeof current.copy === "object" && !Array.isArray(current.copy)
+        ? { ...current.copy }
+        : {};
+      for (const key of homeCopySlots) {
+        const value = patch.copy?.[key];
+        if (value === undefined) continue;
+        if (value) copy[key] = value;
+        else delete copy[key];
+      }
+      const updated = await tx.homeSettings.updateMany({
+        where: { id: 1, version: patch.version },
+        data: {
+          version: { increment: 1 },
+          ...(patch.copy && { copy }),
+          ...(patch.start !== undefined && { relationshipStart: calendarDate(patch.start) }),
+        },
+      });
+      if (!updated.count) return null;
+      await tx.storyAudit.create({
+        data: { actorId: session.user.id, action: "UPDATED", resource: "HOME", resourceId: "1" },
+      });
+      const latest = await tx.homeSettings.findUniqueOrThrow({ where: { id: 1 } });
+      return { status: "saved", latest: homeTextRevision(latest) };
+    });
+    if (saved?.status === "saved") {
+      revalidatePath("/");
+      revalidatePath("/manage/home");
+    }
+    return saved ?? {
+      status: "stale",
+      latest: homeTextRevision(await db.homeSettings.findUniqueOrThrow({ where: { id: 1 } })),
+    };
+  } catch (error) {
+    failed(error, "save-home-text");
+    return { status: "failed" };
   }
 }
 

@@ -1,0 +1,285 @@
+.layer,
+.modal {
+  font-family: 'Be Vietnam Pro', system-ui, sans-serif;
+}
+
+.layer {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  pointer-events: none;
+  font-size: 0.875rem;
+  color: var(--foreground);
+}
+
+.spot {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  cursor: pointer;
+  border-radius: 7px;
+  background: transparent;
+}
+
+.spot::before {
+  position: absolute;
+  inset: 0;
+  border: 1px dashed oklch(40% 0.12 350);
+  border-radius: inherit;
+  filter: drop-shadow(1px 1px 0 oklch(96% 0.025 350));
+  pointer-events: none;
+  content: "";
+}
+
+.spot:hover::before,
+.spot:focus-visible::before,
+.spot[aria-expanded="true"]::before {
+  border-style: solid;
+}
+
+.spot:focus-visible,
+.field :is(input, textarea):focus-visible,
+.choices input:focus-visible {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
+.pencil {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 2px solid var(--background);
+  border-radius: 50%;
+  color: var(--primary-foreground);
+  background: var(--primary);
+}
+
+.dock {
+  position: absolute;
+  right: 20px;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: grid;
+  max-width: calc(100% - 32px);
+  justify-items: end;
+  gap: 8px;
+}
+
+.toolbar,
+.panel,
+.notice {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 4px 18px color-mix(in oklab, var(--foreground) 15%, transparent);
+  pointer-events: auto;
+}
+
+.toolbar {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  padding: 5px;
+}
+
+.toolbar > span {
+  padding-inline: 9px;
+}
+
+.count {
+  font-size: 0.78rem;
+  color: var(--muted-foreground);
+  font-variant-numeric: tabular-nums;
+}
+
+.launch {
+  min-height: 44px;
+  border-radius: 999px;
+  padding-inline: 16px;
+  pointer-events: auto;
+}
+
+.panel {
+  position: absolute;
+  top: 12px;
+  left: 12px;
+  display: grid;
+  gap: 10px;
+  width: 348px;
+  max-width: calc(100% - 24px);
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 12px;
+}
+
+.panelHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.panelHead h2 {
+  font-weight: 650;
+}
+
+.field {
+  display: grid;
+  gap: 4px;
+  font-size: 0.78rem;
+}
+
+.field :is(input, textarea) {
+  width: 100%;
+  min-width: 0;
+  padding: 7px 9px;
+  border: 1px solid var(--input);
+  border-radius: var(--radius-md);
+  background: var(--background);
+  color: var(--foreground);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.field textarea {
+  resize: vertical;
+}
+
+.field textarea::placeholder,
+.hint {
+  color: var(--muted-foreground);
+}
+
+.hint {
+  font-size: 0.75rem;
+}
+
+.layer a,
+.modal a {
+  color: var(--primary);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.notice {
+  max-width: 370px;
+  padding: 7px 11px;
+  font-size: 0.8rem;
+}
+
+.mobileOnly {
+  display: none;
+}
+
+.modal {
+  max-height: calc(100dvh - 24px);
+  overflow: auto;
+  overscroll-behavior: contain;
+}
+
+.modal .notice,
+.panel .notice {
+  box-shadow: none;
+}
+
+.list {
+  list-style: disc;
+  padding-inline-start: 1.25em;
+}
+
+.choices {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+
+.choices legend {
+  margin-bottom: 5px;
+  font-weight: 650;
+}
+
+.choices label {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  min-height: 36px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: 6px 9px;
+  overflow-wrap: anywhere;
+}
+
+.choices input {
+  margin-top: 3px;
+  accent-color: var(--primary);
+}
+
+.choices label > span {
+  display: grid;
+}
+
+@media (max-width: 640px) {
+  .dock {
+    right: 8px;
+    bottom: max(8px, env(safe-area-inset-bottom));
+    max-width: calc(100% - 16px);
+  }
+
+  .dock[data-panel-open="true"],
+  .previewLabel {
+    display: none;
+  }
+
+  .toolbar {
+    gap: 2px;
+    padding: 3px;
+  }
+
+  .toolbar button {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .pencil {
+    width: 36px;
+    height: 36px;
+  }
+
+  .panel {
+    width: 100%;
+    max-width: none;
+    padding-inline: 14px;
+    padding-bottom: max(12px, env(safe-area-inset-bottom));
+    border-end-start-radius: 0;
+    border-end-end-radius: 0;
+  }
+
+  .panel[data-above="true"] {
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+  }
+
+  .panel button,
+  .modal button,
+  .field input {
+    min-height: 36px;
+  }
+
+  .panelHead button {
+    min-width: 36px;
+  }
+
+  .field :is(input, textarea) {
+    font-size: 1rem;
+  }
+
+  .mobileOnly {
+    display: inline-flex;
+    justify-self: start;
+  }
+}

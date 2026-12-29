@@ -20,6 +20,7 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
   let slatHeight = 0;
   let focusTitle = false;
   let keyboardReveal = false;
+  let retainTitleAt;
   let titleOffset = 0;
   let settleTitle = true;
   let titleCovered = true;
@@ -203,6 +204,7 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
       lastEyebrow = progress;
     }
     if (covered) {
+      retainTitleAt = undefined;
       if (!titleCovered) words.update(0, true);
       titleCovered = true;
       keyboardReveal = false;
@@ -215,6 +217,8 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
         : Math.min(wordCount, Math.floor((offset - firstWord) / spacing) + 1);
     if (offset < keyboardStop() - 1 || count === wordCount)
       keyboardReveal = false;
+    if (retainTitleAt !== undefined && (offset < retainTitleAt - 1 || count === wordCount))
+      retainTitleAt = undefined;
     if (!immediate && focusTitle && offset >= keyboardStop() - 1) {
       // Keep the original keyboard scroll destination and reveal the whole heading for focus.
       focusTitle = false;
@@ -223,7 +227,7 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
       title.focus({ preventScroll: true });
       return;
     }
-    words.update(keyboardReveal ? wordCount : count, immediate);
+    words.update(keyboardReveal || retainTitleAt !== undefined ? wordCount : count, immediate);
   }
 
   const trigger = ScrollTrigger.create({
@@ -325,6 +329,13 @@ export function setupOpening(root, gsap, ScrollTrigger, goToY) {
   );
 
   return {
+    retainRestingTitle() {
+      const offset = trigger.scroll() - trigger.start;
+      if (offset < firstWord - 1 || offset > trigger.end - trigger.start) return;
+      // The owner was reading the settled title when the new word count changed its marks.
+      retainTitleAt = offset;
+      updateTitle(offset, true);
+    },
     syncPosition(y) {
       focusTitle = false;
       keyboardReveal = false;

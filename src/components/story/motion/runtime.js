@@ -403,7 +403,7 @@ export function mountStoryMotion(root) {
       }
     },
     capturePosition: index.capturePosition,
-    updateLanguage(position) {
+    updateLanguage(position, keepWelcome = false) {
       syncHint();
       drift.sync();
       ScrollTrigger.refresh();
@@ -411,6 +411,7 @@ export function mountStoryMotion(root) {
       index.restorePosition(position);
       // Bring scrubbed scenes to the restored scroll position in this frame.
       settleScrubbedScenes();
+      if (keepWelcome) openingScene?.retainRestingTitle();
       drawRibbon();
     },
     updateMemories() {

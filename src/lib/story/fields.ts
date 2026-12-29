@@ -42,6 +42,13 @@ export const profileFields = [
 
 export type HomeImageSlot = (typeof homeImageSlots)[number];
 export type HomeCopySlot = (typeof homeCopySlots)[number];
+export const homeCopyLimit = 500;
+export type HomeText = {
+  copy: Partial<Record<HomeCopySlot, string>>;
+  start: string;
+};
+export type HomeTextRevision = HomeText & { version: number; counterPublic: boolean };
+export type HomeTextPatch = Partial<HomeText>;
 export type ProfileField = (typeof profileFields)[number];
 export type StoryPhoto = { id: string; alt: string; url: string };
 export type ProfileCard = {

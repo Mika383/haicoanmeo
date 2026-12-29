@@ -17,7 +17,10 @@ export default async function Home() {
   ]);
   const viewerId =
     session?.user.mustChangePassword === false ? session.user.id : undefined;
-  const people = await readProfileCards(viewerId);
+  const [people, publicPeople] = await Promise.all([
+    readProfileCards(viewerId),
+    viewerId ? readProfileCards() : undefined,
+  ]);
   return (
     <StoryHomepage
       today={localCalendarDate()}
@@ -27,6 +30,9 @@ export default async function Home() {
       people={people}
       timeline={timeline}
       navbar={<SiteHeader inOpening />}
+      {...(viewerId && publicPeople && {
+        editorOwner: { id: viewerId, version: home.version, counterPublic: home.counterPublic, publicPeople },
+      })}
     />
   );
 }

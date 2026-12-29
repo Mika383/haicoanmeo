@@ -186,11 +186,12 @@ export const readHomeImages = cache(async () => {
   return photos;
 });
 
-export async function readHomeSettings() {
-  const [settings, photos] = await Promise.all([
-    getPrisma().homeSettings.findUniqueOrThrow({ where: { id: 1 } }),
-    readHomeImages(),
-  ]);
+export function homeTextRevision(settings: {
+  version: number;
+  counterPublic: boolean;
+  relationshipStart: Date | null;
+  copy: unknown;
+}) {
   const copy: Partial<Record<HomeCopySlot, string>> = {};
   if (
     settings.copy &&
@@ -198,7 +199,7 @@ export async function readHomeSettings() {
     !Array.isArray(settings.copy)
   ) {
     for (const key of homeCopySlots) {
-      const value = settings.copy[key];
+      const value = key in settings.copy ? Reflect.get(settings.copy, key) : undefined;
       if (typeof value === "string" && value) copy[key] = value;
     }
   }
@@ -209,8 +210,15 @@ export async function readHomeSettings() {
       ? asCalendarDate(settings.relationshipStart)
       : "",
     copy,
-    photos,
   };
+}
+
+export async function readHomeSettings() {
+  const [settings, photos] = await Promise.all([
+    getPrisma().homeSettings.findUniqueOrThrow({ where: { id: 1 } }),
+    readHomeImages(),
+  ]);
+  return { ...homeTextRevision(settings), photos };
 }
 
 export async function readProfileCards(

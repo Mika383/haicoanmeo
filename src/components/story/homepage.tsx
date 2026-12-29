@@ -3,6 +3,7 @@
 import { useLocale, useTranslations } from "next-intl";
 import {
   Component,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -23,7 +24,9 @@ import type { StoryApiResponse } from "@/lib/story/api";
 import {
   calendarDate,
   elapsedCalendar,
+  homeCopySlots,
   type HomeCopySlot,
+  type HomeTextRevision,
   type HomeImageSlot,
   type MemoryDetail,
   type ProfileCard,
@@ -40,29 +43,55 @@ import {
   Photo,
 } from "./chapters";
 import { mountStoryMotion } from "./motion/runtime";
+import type { HomeInlineEditor, HomeEditView } from "./home-inline-editor";
 
 type StoryMotion = ReturnType<typeof mountStoryMotion>;
 type ChapterSnapshot = ReturnType<StoryMotion["capturePosition"]>;
 
 class StoryLanguage extends Component<{
   locale: string;
+  textLayout: string | undefined;
+  welcomeLayout: string | undefined;
+  root: RefObject<HTMLDivElement | null>;
   motion: RefObject<StoryMotion | null>;
   children: ReactNode;
 }> {
-  // Read the old geometry before React writes the translated text.
-  getSnapshotBeforeUpdate(previous: Readonly<{ locale: string }>) {
-    return previous.locale === this.props.locale
-      ? null
-      : this.props.motion.current?.capturePosition() ?? null;
+  private refreshTimer?: number;
+
+  // Read the old geometry before React writes the new text.
+  getSnapshotBeforeUpdate(previous: Readonly<StoryLanguage["props"]>) {
+    if (previous.locale === this.props.locale && previous.textLayout === this.props.textLayout)
+      return null;
+    const position = this.props.motion.current?.capturePosition() ?? null;
+    return {
+      position,
+      y: window.scrollY,
+      keepWelcome: position?.chapter === 0 &&
+        previous.welcomeLayout !== this.props.welcomeLayout &&
+        Boolean(this.props.root.current?.querySelector("#welcome-title[data-welcome-resting]")),
+    };
   }
 
   componentDidUpdate(
     previous: Readonly<{ locale: string }>,
     _state: unknown,
-    position: ChapterSnapshot | null,
+    snapshot: { position: ChapterSnapshot | null; y: number; keepWelcome: boolean } | null,
   ) {
-    if (previous.locale !== this.props.locale)
-      this.props.motion.current?.updateLanguage(position);
+    if (!snapshot) return;
+    window.clearTimeout(this.refreshTimer);
+    if (previous.locale !== this.props.locale) {
+      this.props.motion.current?.updateLanguage(snapshot.position, snapshot.keepWelcome);
+    } else {
+      this.refreshTimer = window.setTimeout(() => {
+        const motion = this.props.motion.current;
+        const stayed = Math.abs(window.scrollY - snapshot.y) < 2;
+        motion?.updateLanguage(stayed ? snapshot.position : motion.capturePosition(), stayed && snapshot.keepWelcome);
+      }, 350);
+    }
+  }
+
+  componentWillUnmount() {
+    window.clearTimeout(this.refreshTimer);
   }
 
   render() {
@@ -78,16 +107,21 @@ type Props = {
   people: ProfileCard[];
   timeline: TimelinePage;
   navbar: ReactNode;
+  editorOwner?: Pick<HomeTextRevision, "version" | "counterPublic"> & {
+    id: string;
+    publicPeople: ProfileCard[];
+  };
 };
 
 export function StoryHomepage({
-  start,
+  start: savedStart,
   today,
   photos,
-  copy,
-  people,
+  copy: savedCopy,
+  people: ownerPeople,
   timeline,
   navbar,
+  editorOwner,
 }: Props) {
   const t = useTranslations("story");
   const locale = useLocale();
@@ -103,15 +137,31 @@ export function StoryHomepage({
   const [back, setBack] = useState<(string | null)[]>([]);
   const [loadingPage, setLoadingPage] = useState<"back" | "next" | null>(null);
   const [pageError, setPageError] = useState(false);
-  const [person, setPerson] = useState<ProfileCard | null>(null);
+  const [openedPerson, setPerson] = useState<ProfileCard | null>(null);
   const [memory, setMemory] = useState<MemoryDetail | null>(null);
   const [memoryTitle, setMemoryTitle] = useState<string | null>(null);
   const [detailError, setDetailError] = useState(false);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [preparation, setPreparation] = useState<number | null>(null);
   const [announcement, setAnnouncement] = useState<string | null>(null);
+  const [albumReady, setAlbumReady] = useState(false);
+  const [Editor, setEditor] = useState<typeof HomeInlineEditor>();
+  const [editView, setEditView] = useState<HomeEditView | null>(null);
+  const editorOwnerId = editorOwner?.id;
+  const showEdit = useCallback((view: HomeEditView) => setEditView(view), []);
+  const view = editView?.ownerId === editorOwner?.id ? editView : null;
+  const copy = view?.text.copy ?? savedCopy;
+  const start = view?.guest && !view.counterPublic ? "" : view?.text.start ?? savedStart;
+  const people = view?.guest && editorOwner ? editorOwner.publicPeople : ownerPeople;
+  const person = view?.guest && openedPerson
+    ? people.find((profile) => profile.slot === openedPerson.slot)
+    : openedPerson;
 
-  const heading = (key: HomeCopySlot) => copy[key] || t(key);
+  const heading = (key: HomeCopySlot) => (view ? copy[key]?.trim() : copy[key]) || t(key);
+  const textLayout = editorOwner
+    ? JSON.stringify([start, ...homeCopySlots.map(heading)])
+    : undefined;
+  const welcomeLayout = editorOwner ? JSON.stringify([heading("welcome"), heading("welcomeAccent")]) : undefined;
   const one: ProfileCard = people.find(
     (profile) => profile.slot === "FIRST",
   ) ?? {
@@ -180,6 +230,7 @@ export function StoryHomepage({
     }, () => {
       motion.current?.finishStartup();
       setAnnouncement(element.dataset.albumReady ?? null);
+      setAlbumReady(true);
     });
     assets.current = preparation;
     queueMicrotask(() => {
@@ -197,6 +248,17 @@ export function StoryHomepage({
       detailRequest.current?.abort();
     };
   }, [presentLoading]);
+
+  useEffect(() => {
+    if (!editorOwnerId || !albumReady) return;
+    let cancelled = false;
+    void import("./home-inline-editor").then(({ HomeInlineEditor }) => {
+      if (!cancelled) setEditor(() => HomeInlineEditor);
+    }).catch(() => {
+      console.error("Could not load the homepage editor");
+    });
+    return () => { cancelled = true; };
+  }, [editorOwnerId, albumReady]);
 
   useEffect(() => {
     const ticker = window.setInterval(
@@ -363,26 +425,26 @@ export function StoryHomepage({
           heading={heading}
           polaroids={[photos.polaroid1, photos.polaroid2, photos.polaroid3]}
         >
-          {count ? (
-            <>
-              <dl className="counter-values">
-                {(["years", "months", "days"] as const).map((unit) => (
-                  <div key={unit}>
-                    <dt>{t(unit)}</dt>
-                    <dd>{count[unit]}</dd>
-                  </div>
-                ))}
-              </dl>
-              <p className="date-note">
+          {(count || editorOwner) && (
+            <dl className="counter-values" hidden={!count} style={!count ? { display: "none" } : undefined}>
+              {(["years", "months", "days"] as const).map((unit) => (
+                <div key={unit}>
+                  <dt>{t(unit)}</dt>
+                  <dd>{count?.[unit]}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          <p className="date-note">
+            {count ? (
+              <>
                 {t("since")}{" "}
                 <time dateTime={start}>
                   {formatted.format(calendarDate(start))}
                 </time>
-              </p>
-            </>
-          ) : (
-            <p className="date-note">{t("counterEmpty")}</p>
-          )}
+              </>
+            ) : t("counterEmpty")}
+          </p>
         </CounterChapter>
         <section
           className="book"
@@ -674,8 +736,18 @@ export function StoryHomepage({
   );
 
   return (
-    <StoryLanguage locale={locale} motion={motion}>
+    <StoryLanguage locale={locale} motion={motion} root={root} textLayout={textLayout} welcomeLayout={welcomeLayout}>
       {content}
+      {Editor && editorOwner && albumReady && (
+        <Editor
+          key={editorOwner.id}
+          ownerId={editorOwner.id}
+          initial={{ version: editorOwner.version, counterPublic: editorOwner.counterPublic, copy: savedCopy, start: savedStart }}
+          today={displayDate}
+          root={root}
+          onView={showEdit}
+        />
+      )}
     </StoryLanguage>
   );
 }

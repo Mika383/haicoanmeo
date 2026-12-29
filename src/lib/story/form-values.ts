@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { homeCopyLimit, homeCopySlots } from "./fields";
+
+export const storyDate = z.iso.date().refine((value) => value >= "0100-01-01");
+export const homeCopyValue = z.string().trim().max(homeCopyLimit);
+export const homeCopyInput = z.partialRecord(z.enum(homeCopySlots), homeCopyValue);
 
 export const version = z
   .string()

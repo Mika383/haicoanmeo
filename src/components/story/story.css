@@ -809,6 +809,32 @@ html.has-story-scrollbar::-webkit-scrollbar { display: none; }
 }
 
 /* album-entrance */
+.story-app .story-raster-probe {
+  position: fixed;
+  z-index: 100;
+  inset: 0 auto auto 0;
+  overflow: clip;
+  pointer-events: none;
+  opacity: .004;
+}
+.story-raster-probe *::before, .story-raster-probe *::after { visibility: hidden !important; }
+.story-raster-probe [data-raster-before]::before, .story-raster-probe [data-raster-after]::after { visibility: visible !important; }
+.story-raster-probe [data-raster-skip-before]::before, .story-raster-probe [data-raster-skip-after]::after {
+  content: none !important;
+  background-image: none !important;
+  mask-image: none !important;
+}
+.story-raster-probe [data-raster-layer="element"],
+.story-raster-probe [data-raster-layer="before"]::before,
+.story-raster-probe [data-raster-layer="after"]::after {
+  background-image: var(--raster-background, none) !important;
+  background-color: var(--raster-fill, transparent) !important;
+  box-shadow: var(--raster-shadow, none) !important;
+  mask-image: var(--raster-mask, none) !important;
+  border-color: var(--raster-border, transparent) !important;
+  color: transparent !important;
+}
+
 .story-app .album-entrance {
   position: absolute;
   z-index: 0;

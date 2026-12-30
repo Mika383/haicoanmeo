@@ -1,3 +1,5 @@
+import { prepareSceneRaster } from "./scene-raster.js";
+
 export function setupAlbumEntrance(gsap, stage, paper, page) {
   const scene = stage.querySelector(".album-entrance");
   const world = scene.querySelector(".album-world");
@@ -152,11 +154,13 @@ export function setupAlbumEntrance(gsap, stage, paper, page) {
 
   scene.hidden = false;
   refresh();
+  const stopRaster = prepareSceneRaster(stage.closest(".story-app"), scene, world, stage);
 
   return {
     render,
     refresh,
     cleanup() {
+      stopRaster();
       sequence.revert();
       for (const space of spaces) space.style.removeProperty("transform");
       tableSpace.style.removeProperty("transform");

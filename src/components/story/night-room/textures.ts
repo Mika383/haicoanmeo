@@ -7,11 +7,10 @@ export function randomSequence(seed: number) {
   };
 }
 
-function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext2D) => void) {
-  const canvas = document.createElement("canvas");
-  canvas.width = width;
-  canvas.height = height;
-  const ctx = canvas.getContext("2d");
+function paint(width: number, height: number, draw: (ctx: OffscreenCanvasRenderingContext2D) => void) {
+  const canvas = new OffscreenCanvas(width, height);
+  // The textures are read back by stipple and stampTexture. Keep that work off the WebGL GPU queue.
+  const ctx = canvas.getContext("2d", { willReadFrequently: true });
   if (!ctx) throw new Error("Canvas 2D unavailable");
   draw(ctx);
   const texture = new CanvasTexture(canvas);
@@ -20,7 +19,14 @@ function paint(width: number, height: number, draw: (ctx: CanvasRenderingContext
   return texture;
 }
 
-function stipple(ctx: CanvasRenderingContext2D, seed: number, strength: number) {
+export function solidTexture(color: string) {
+  return paint(1, 1, (ctx) => {
+    ctx.fillStyle = color;
+    ctx.fillRect(0, 0, 1, 1);
+  });
+}
+
+function stipple(ctx: OffscreenCanvasRenderingContext2D, seed: number, strength: number) {
   const { width, height } = ctx.canvas;
   const dots = ctx.getImageData(0, 0, width, height);
   const rng = randomSequence(seed);
@@ -161,14 +167,31 @@ export function glowTexture() {
   });
 }
 
-export function stampTexture(image: HTMLImageElement) {
-  return paint(512, Math.max(1, Math.round(512 * image.naturalHeight / image.naturalWidth)), (ctx) => {
+export function stampTexture(image: ImageBitmap) {
+  const scale = 512 / Math.max(image.width, image.height);
+  let foil = false;
+  const texture = paint(Math.max(1, Math.round(image.width * scale)), Math.max(1, Math.round(image.height * scale)), (ctx) => {
     const { width, height } = ctx.canvas;
     ctx.drawImage(image, 0, 0, width, height);
-    ctx.globalCompositeOperation = "source-in";
-    ctx.fillStyle = "#edc9ab";
-    ctx.fillRect(0, 0, width, height);
+    const pixels = ctx.getImageData(0, 0, width, height).data;
+    let transparent = 0;
+    for (let i = 3; i < pixels.length; i += 4) {
+      if (pixels[i] < 224) transparent++;
+    }
+    foil = transparent > width * height * 0.025;
+    if (foil) {
+      ctx.globalCompositeOperation = "source-in";
+      ctx.fillStyle = "#edc9ab";
+      ctx.fillRect(0, 0, width, height);
+    } else {
+      ctx.clearRect(0, 0, width, height);
+      ctx.beginPath();
+      ctx.roundRect(0, 0, width, height, Math.min(width, height) * 0.095);
+      ctx.clip();
+      ctx.drawImage(image, 0, 0, width, height);
+    }
   });
+  return { texture, foil };
 }
 
 export function rugTexture() {

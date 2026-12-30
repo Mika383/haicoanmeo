@@ -8,16 +8,14 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import {
   contactTexture, coverTexture, fiberTexture, paperTexture, printTexture, randomSequence,
-  rugTexture, shadeLightTexture, skyTexture, stampTexture, woodTexture,
+  rugTexture, shadeLightTexture, skyTexture, solidTexture, woodTexture,
 } from "./textures";
+import { book, bookHinge, desk, pageGutter, rightPage } from "./camera";
 
 type XYZ = readonly [number, number, number];
 
-export const desk = { x: 0.73, z: 0.92, top: 1.18, width: 3.48, depth: 2.12 };
-export const book = { x: 1.16, z: 1.11, width: 1.19, depth: 1.46 };
 const floor = { left: -4.18, back: -3.18, width: 15.6, depth: 23 };
 export const windowOpening = { x: -0.32, y: 2.91, width: 2.31, height: 1.88 };
-export const bookHinge = book.x - book.width / 2 + 0.032;
 
 export class Model {
   readonly fixed = new Group();
@@ -28,6 +26,7 @@ export class Model {
   readonly sphere = new SphereGeometry(1, 16, 12);
   readonly plane = new PlaneGeometry(1, 1);
   objectCount = 0;
+  readonly white = this.texture(solidTexture("#fff"));
 
   texture(texture: Texture) {
     this.textures.add(texture);
@@ -35,13 +34,13 @@ export class Model {
   }
 
   matte(color: string, options?: MeshStandardMaterialParameters) {
-    const material = new MeshStandardMaterial({ color, roughness: 0.87, ...options });
+    const material = new MeshStandardMaterial({ color, map: this.white, roughness: 0.87, ...options });
     this.materials.add(material);
     return material;
   }
 
   flat(color: string, options?: ConstructorParameters<typeof MeshBasicMaterial>[0]) {
-    const material = new MeshBasicMaterial({ color, ...options });
+    const material = new MeshBasicMaterial({ color, map: this.white, ...options });
     this.materials.add(material);
     return material;
   }
@@ -124,11 +123,12 @@ export class Model {
   }
 }
 
-function materials(model: Model) {
+async function materials(model: Model, nextSlice: () => Promise<void>) {
   const linen = model.texture(fiberTexture("linen"));
   const paper = model.texture(fiberTexture("paper"));
   const plaster = model.texture(fiberTexture("plaster"));
   const wood = model.texture(woodTexture(false));
+  await nextSlice();
   const boards = model.texture(woodTexture(true));
   boards.wrapS = MirroredRepeatWrapping;
   boards.wrapT = RepeatWrapping;
@@ -167,7 +167,7 @@ function materials(model: Model) {
   };
 }
 
-type Palette = ReturnType<typeof materials>;
+type Palette = Awaited<ReturnType<typeof materials>>;
 
 function contact(model: Model, m: Palette, x: number, z: number, width: number, depth: number, y = 0.007) {
   model.panel([x, y, z], width, depth, m.contact, undefined, false).rotation.x = -Math.PI / 2;
@@ -265,10 +265,19 @@ function plant(model: Model, m: Palette, x: number, y: number, z: number, size: 
   }
 }
 
-export function createRoom(model: Model, logo: Texture) {
-  const m = materials(model);
+export async function createRoom(model: Model, nextSlice: () => Promise<void>) {
+  const m = await materials(model, nextSlice);
+  await nextSlice();
   roomShell(model, m);
-  return furnish(model, m, logo);
+  await nextSlice();
+  sofa(model, m);
+  bookcase(model, m);
+  await nextSlice();
+  worktable(model, m);
+  chair(model, m);
+  plant(model, m, -3.58, 0.038, -1.21, 0.47);
+  contact(model, m, -3.58, -1.21, 0.82, 0.65, 0.047);
+  return album(model, m);
 }
 
 function sofa(model: Model, m: Palette) {
@@ -487,22 +496,22 @@ function chair(model: Model, m: Palette) {
   model.box([0, 1.023, 0.363], [0.86, 0.070, 0.078], m.darkWood, 0.029, group);
 }
 
-function album(model: Model, m: Palette, logo: Texture) {
+function album(model: Model, m: Palette) {
   const { x, z, width, depth } = book;
   const top = desk.top;
   const hingeX = bookHinge;
   const hingeY = top + 0.139;
-  const rightPaper = model.flat("#fffdf9", { map: model.texture(paperTexture(false)), toneMapped: false });
+  const rightPaperMaterial = model.flat("#fffdf9", { map: model.texture(paperTexture(false)), toneMapped: false });
   const leftPaper = model.flat("#fffdf9", { map: model.texture(paperTexture(true)), toneMapped: false });
   model.box([x, top + 0.020, z], [width, 0.037, depth], m.bookEdge, 0.013);
   model.box([x + 0.013, top + 0.077, z], [width - 0.071, 0.094, depth - 0.082], m.pages, 0.013);
-  model.box([x + 0.014, top + 0.123, z], [width - 0.076, 0.011, depth - 0.08], rightPaper, 0.005, undefined, false);
+  model.box([rightPage.x, rightPage.y, rightPage.z], [rightPage.width, rightPage.thickness, rightPage.depth], rightPaperMaterial, 0.005, undefined, false);
   model.box([hingeX - 0.006, top + 0.077, z], [0.076, 0.144, depth], m.bookEdge, 0.033);
   for (const end of [-1, 1]) {
     model.box([hingeX + 0.001, top + 0.091, z + end * (depth / 2 - 0.049)], [0.071, 0.103, 0.035], m.endpaper, 0.014);
   }
-  const pageGutter = model.matte("#c7a38b", { map: model.texture(fiberTexture("paper")) });
-  model.box([hingeX + 0.049, top + 0.129, z], [0.025, 0.010, depth - 0.105], pageGutter, 0.004);
+  const gutterMaterial = model.matte("#c7a38b", { map: model.texture(fiberTexture("paper")) });
+  model.box([pageGutter.x, top + 0.129, z], [pageGutter.width, 0.010, depth - 0.105], gutterMaterial, 0.004);
   const cover = new Group();
   cover.position.set(hingeX, hingeY, z);
   model.moving.add(cover);
@@ -511,14 +520,13 @@ function album(model: Model, m: Palette, logo: Texture) {
   model.box([coverWidth / 2, -0.010, 0], [coverWidth - 0.019, 0.012, depth - 0.021], m.endpaper, 0.006, cover, false);
   const inside = model.box([coverWidth / 2, -0.018, 0], [coverWidth - 0.062, 0.006, depth - 0.060], leftPaper, 0.003, cover, false);
   inside.rotation.y = Math.PI;
-  const stampWidth = 0.67;
-  const image = logo.image;
-  if (!(image instanceof HTMLImageElement) || !image.naturalHeight) throw new Error("Album logo unavailable");
+  const emptyStamp = model.texture(solidTexture("transparent"));
   const stamp = model.matte("#f4d5b9", {
-    map: model.texture(stampTexture(image)), transparent: true, depthWrite: false, alphaTest: 0.015, roughness: 0.82,
+    map: emptyStamp, transparent: true, depthWrite: false, alphaTest: 0.015, roughness: 0.82,
   });
-  const imageRatio = image.naturalWidth / image.naturalHeight;
-  model.panel([coverWidth / 2, 0.0345, -0.025], stampWidth, stampWidth / imageRatio, stamp, cover).rotation.x = -Math.PI / 2;
+  const logo = model.panel([coverWidth / 2, 0.0345, -0.025], 1, 1, stamp, cover);
+  logo.rotation.x = -Math.PI / 2;
+  logo.visible = false;
   const stitch = model.matte("#d797a0");
   for (const side of [-1, 1]) {
     const horizontal = model.box([coverWidth / 2, 0.034, side * (depth / 2 - 0.082)],
@@ -534,15 +542,5 @@ function album(model: Model, m: Palette, logo: Texture) {
   const shadow = model.panel([hingeX - coverWidth * 0.47, top + 0.006, z],
     coverWidth + 0.22, depth + 0.16, coverShadow, model.moving, false);
   shadow.rotation.x = -Math.PI / 2;
-  return { cover, shadow, coverShadow, leftPaper };
-}
-
-function furnish(model: Model, m: Palette, logo: Texture) {
-  sofa(model, m);
-  bookcase(model, m);
-  worktable(model, m);
-  chair(model, m);
-  plant(model, m, -3.58, 0.038, -1.21, 0.47);
-  contact(model, m, -3.58, -1.21, 0.82, 0.65, 0.047);
-  return album(model, m, logo);
+  return { cover, shadow, coverShadow, leftPaper, logo, stamp, emptyStamp };
 }

@@ -96,7 +96,7 @@ class StoryLanguage extends Component<{
     if (!snapshot?.textChanged) return;
     window.clearTimeout(this.refreshTimer);
     if (previous.locale !== this.props.locale) {
-      this.props.motion.current?.updateLanguage(snapshot.position, snapshot.keepWelcome);
+      this.props.motion.current?.updateLanguage(snapshot.position, snapshot.keepWelcome, true);
     } else {
       this.refreshTimer = window.setTimeout(() => {
         const motion = this.props.motion.current;
@@ -541,7 +541,7 @@ export function StoryHomepage({
         >
           <div className="book-stage">
             <AlbumRoom
-              coverTitle={t("timelineCover")}
+              logo={logos.icon}
               openHint={t("scrollToOpen")}
             />
             <div className="book-paper">

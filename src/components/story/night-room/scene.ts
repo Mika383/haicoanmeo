@@ -1,25 +1,25 @@
 import {
   ACESFilmicToneMapping, AdditiveBlending, FogExp2, HemisphereLight, MathUtils, PCFShadowMap,
-  PerspectiveCamera, PointLight, Scene, SpotLight, SRGBColorSpace, TextureLoader,
-  Sprite, SpriteMaterial, Vector3, WebGLRenderer,
+  Group, Mesh, MeshStandardMaterial, PerspectiveCamera, PointLight, Scene, SpotLight, SRGBColorSpace,
+  Sprite, SpriteMaterial, Vector3, WebGLRenderer, WebGLRenderTarget,
 } from "three";
-import { book, bookHinge, createRoom, desk, deskLight, Model, shelfLight } from "./model";
-import { glowTexture } from "./textures";
+import { createRoom, deskLight, Model, shelfLight } from "./model";
+import { cameraFov, desk, nightRoomPose, rectangleOf, rightPageCorners } from "./camera";
+import { glowTexture, stampTexture } from "./textures";
 
 type Quality = "low" | "auto";
 
-export interface NightRoomOptions {
-  low?: boolean;
-  signal?: AbortSignal;
-  logoUrl?: string;
+export interface RoomSize {
+  width: number;
+  height: number;
+  dpr: number;
+  mobile: boolean;
 }
 
-export interface NightRoom {
-  render(progress: number): void;
-  resize(): void;
-  dispose(): void;
-  lowerQuality(): void;
-  stats(): { objects: number; drawCalls: number; triangles: number; pixelRatio: number; shadowSize: number };
+interface NightRoomOptions {
+  size: RoomSize;
+  signal: AbortSignal;
+  yieldWork(): Promise<void>;
 }
 
 function spotlight(position: Vector3, aim: Vector3, color: string, intensity: number, angle: number, reach: number) {
@@ -35,48 +35,39 @@ function spotlight(position: Vector3, aim: Vector3, color: string, intensity: nu
   return light;
 }
 
-function updateCamera(camera: PerspectiveCamera, album: ReturnType<typeof createRoom>, progress: number) {
-  const p = MathUtils.clamp(progress, 0, 1);
-  const approach = MathUtils.smootherstep(p, 0, 0.57);
-  const closer = MathUtils.smootherstep(p, 0.57, 0.75);
-  const opening = MathUtils.smootherstep(p, 0.75, 1);
-  const aspect = camera.aspect;
-  const tangent = Math.tan(MathUtils.degToRad(camera.fov) / 2);
-  const portrait = 1 - MathUtils.smoothstep(aspect, 0.62, 1);
-  const roomDistance = Math.max(12.65 + 2.1 * portrait, 2.98 / (aspect * tangent));
-  const tabletopDistance = Math.max(3.48, 2.35 / (aspect * tangent));
-  const bookHeightFit = book.depth / (1.36 * tangent);
-  const focusDistance = Math.max(bookHeightFit, book.width / (1.20 * aspect * tangent));
-  const openDistance = Math.max(bookHeightFit + 0.10, (book.width - 0.042) / (0.92 * aspect * tangent));
-  const inclination = MathUtils.lerp(1.07, 0.00001, approach);
-  const azimuth = MathUtils.lerp(0.41, 0, approach);
-  const portraitRoomMargin = portrait * Math.sin(Math.PI * approach) ** 2;
-  const distance = MathUtils.lerp(roomDistance, tabletopDistance, approach) +
-    (focusDistance - tabletopDistance) * closer + (openDistance - focusDistance) * opening +
-    Math.sin(Math.PI * opening) * MathUtils.lerp(0.78, 0.22, portrait) + 1.85 * portraitRoomMargin;
-  const coverCenter = book.x + 0.0135;
-  const x = MathUtils.lerp(-0.31 + portrait * 0.08, desk.x, approach) +
-    (coverCenter - desk.x) * closer + (bookHinge - coverCenter) * opening - 0.42 * portraitRoomMargin;
-  const y = MathUtils.lerp(1.67, desk.top + 0.07, approach) + 0.103 * closer - 0.045 * opening;
-  const z = MathUtils.lerp(0.08, desk.z, approach) + (book.z - desk.z) * closer;
-  const radius = Math.sin(inclination) * distance;
-  camera.position.set(x + Math.sin(azimuth) * radius, y + Math.cos(inclination) * distance, z + Math.cos(azimuth) * radius);
-  camera.lookAt(x, y, z);
+function pointCamera(camera: PerspectiveCamera, progress: number) {
+  const pose = nightRoomPose(progress, camera.aspect);
+  camera.position.set(pose.cameraX, pose.cameraY, pose.cameraZ);
+  camera.lookAt(pose.x, pose.y, pose.z);
+  return pose.opening;
+}
+
+function updateCamera(camera: PerspectiveCamera, album: Awaited<ReturnType<typeof createRoom>>, progress: number) {
+  const opening = pointCamera(camera, progress);
   album.cover.rotation.z = opening * Math.PI * 1.027;
   album.leftPaper.color.setScalar(MathUtils.lerp(0.78, 0.975, opening));
   album.shadow.visible = opening > 0.70;
   album.coverShadow.opacity = MathUtils.smoothstep(opening, 0.70, 1) * 0.66;
 }
 
-export async function createNightRoom(canvas: HTMLCanvasElement, options: NightRoomOptions = {}): Promise<NightRoom> {
-  const { signal, logoUrl = "/brand/logo-icon.webp" } = options;
-  signal?.throwIfAborted();
+export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoomOptions) {
+  const { signal } = options;
+  async function nextSlice() {
+    await options.yieldWork();
+    signal.throwIfAborted();
+  }
+  await nextSlice();
   const webGL2 = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "high-performance" });
   if (!webGL2) throw new Error("WebGL 2 unavailable");
   const context = webGL2;
   const model = new Model();
   const scene = new Scene();
-  const camera = new PerspectiveCamera(42, 1, 0.09, 100);
+  const camera = new PerspectiveCamera(cameraFov, 1, 0.09, 100);
+  const readingCamera = camera.clone();
+  const warmCamera = new PerspectiveCamera(42, 1, 0.09, 100);
+  warmCamera.position.z = 3;
+  warmCamera.layers.set(1);
+  const warmGroup = new Group();
   const moon = spotlight(new Vector3(0.75, 5.84, -4.96), new Vector3(-1.38, 0, -1.42), "#a9c6fc", 135, 0.48, 16);
   const lamp = spotlight(new Vector3(deskLight.x, deskLight.y - 0.017, deskLight.z),
     new Vector3(1.62, desk.top - 0.03, 1.13), "#ffd5aa", 30, 0.74, 5.1);
@@ -99,36 +90,68 @@ export async function createNightRoom(canvas: HTMLCanvasElement, options: NightR
   glow.position.set(deskLight.x, deskLight.y + 0.10, deskLight.z);
   glow.scale.set(1.19, 1.04, 1);
   scene.fog = new FogExp2("#2c221f", 0.025);
-  scene.add(model.fixed, model.moving, bounce, moon, moon.target, lamp, lamp.target, shelf, sofaBounce, glow);
+  const lights = [bounce, moon, lamp, shelf, sofaBounce];
+  for (const light of lights) light.layers.enable(1);
+  // The warm-up camera can omit color meshes while each spotlight builds its real shadow map.
+  moon.shadow.camera.layers.enable(2);
+  lamp.shadow.camera.layers.enable(2);
+  scene.add(model.fixed, model.moving, ...lights, moon.target, lamp.target, glow, warmGroup);
 
   let renderer: WebGLRenderer | undefined;
+  let logoTarget: WebGLRenderTarget | undefined;
   let disposed = false;
-  let low = options.low ?? false;
+  let low = false;
   let currentQuality: Quality | undefined;
   let width = 0;
   let height = 0;
   let lastProgress = Number.NaN;
-  const mobile = window.matchMedia("(pointer: coarse), (max-width: 600px)");
+  let pageBounds: ReturnType<typeof rectangleOf>;
+  let size = options.size;
 
   function dispose() {
     if (disposed) return;
     disposed = true;
-    signal?.removeEventListener("abort", dispose);
+    signal.removeEventListener("abort", dispose);
     moon.shadow.dispose();
     lamp.shadow.dispose();
+    logoTarget?.dispose();
     model.dispose();
     scene.clear();
     renderer?.dispose();
+    if (!context.isContextLost()) renderer?.forceContextLoss();
   }
 
-  signal?.addEventListener("abort", dispose, { once: true });
+  signal.addEventListener("abort", dispose, { once: true });
 
-  function resize() {
+  async function finishGpuSlice() {
+    const fence = context.fenceSync(context.SYNC_GPU_COMMANDS_COMPLETE, 0);
+    if (fence === null) {
+      signal.throwIfAborted();
+      if (context.isContextLost()) throw new Error("WebGL context lost");
+      await nextSlice();
+      return;
+    }
+    context.flush();
+    try {
+      let status: number;
+      do {
+        await new Promise((resolve) => setTimeout(resolve, 4));
+        signal.throwIfAborted();
+        status = context.clientWaitSync(fence, 0, 0);
+      } while (status === context.TIMEOUT_EXPIRED);
+      if (status === context.WAIT_FAILED) throw new Error("WebGL warm-up failed");
+    } finally {
+      context.deleteSync(fence);
+    }
+  }
+
+  function resize(next = size) {
+    size = next;
     if (!renderer || disposed) return;
-    const nextWidth = Math.max(1, canvas.clientWidth);
-    const nextHeight = Math.max(1, canvas.clientHeight);
-    const maxRatio = low ? (mobile.matches ? 0.8 : 0.95) : (mobile.matches ? 1.75 : 1.5);
-    const ratio = Math.min(window.devicePixelRatio || 1, maxRatio, Math.sqrt(2_050_000 / (nextWidth * nextHeight)));
+    const nextWidth = Math.max(1, size.width);
+    const nextHeight = Math.max(1, size.height);
+    const maxRatio = low ? (size.mobile ? 0.8 : 0.95) : (size.mobile ? 1.75 : 1.5);
+    const ratio = Math.min(size.dpr, maxRatio, Math.sqrt(2_050_000 / (nextWidth * nextHeight)));
     if (width === nextWidth && height === nextHeight && renderer.getPixelRatio() === ratio) return;
     width = nextWidth;
     height = nextHeight;
@@ -136,6 +159,14 @@ export async function createNightRoom(canvas: HTMLCanvasElement, options: NightR
     renderer.setSize(width, height, false);
     camera.aspect = width / height;
     camera.updateProjectionMatrix();
+    readingCamera.aspect = camera.aspect;
+    readingCamera.updateProjectionMatrix();
+    pointCamera(readingCamera, 1);
+    readingCamera.updateMatrixWorld();
+    pageBounds = rectangleOf(rightPageCorners().map(({ x, y, z }) => {
+      const point = new Vector3(x, y, z).project(readingCamera);
+      return { x: (1 + point.x) * width / 2, y: (1 - point.y) * height / 2 };
+    }));
     lastProgress = Number.NaN;
   }
 
@@ -165,14 +196,8 @@ export async function createNightRoom(canvas: HTMLCanvasElement, options: NightR
     renderer.shadowMap.type = PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
-    const logo = await new TextureLoader().loadAsync(logoUrl);
-    if (signal?.aborted) {
-      logo.dispose();
-      signal.throwIfAborted();
-    }
-    model.texture(logo);
-    logo.colorSpace = SRGBColorSpace;
-    const album = createRoom(model, logo);
+    const album = await createRoom(model, nextSlice);
+    await nextSlice();
     model.batch();
     shadows();
     resize();
@@ -183,22 +208,164 @@ export async function createNightRoom(canvas: HTMLCanvasElement, options: NightR
       renderer.render(scene, camera);
     }
 
-    updateCamera(camera, album, 0);
-    for (const texture of model.textures) renderer.initTexture(texture);
-    await renderer.compileAsync(scene, camera);
-    signal?.throwIfAborted();
-    // Draw the extremities while the static poster is still showing.
-    draw(0);
+    for (const texture of model.textures) {
+      await nextSlice();
+      renderer.initTexture(texture);
+    }
+    await finishGpuSlice();
+
+    const variants = new Map<string, Mesh | Sprite>();
+    const depthVariants = new Map<number, Mesh>();
+    scene.traverse((object) => {
+      if (!(object instanceof Mesh || object instanceof Sprite) || Array.isArray(object.material)) return;
+      const { material } = object;
+      if (object instanceof Mesh && object.castShadow) {
+        const side = material.shadowSide ?? material.side;
+        if (!depthVariants.has(side)) {
+          const caster = new Mesh(model.plane, material);
+          caster.layers.set(2);
+          caster.castShadow = true;
+          caster.frustumCulled = false;
+          depthVariants.set(side, caster);
+        }
+      }
+      // The scene only uses mapped materials on geometry with normals and UVs.
+      const key = [material.type, material.side, material.toneMapped, material.transparent,
+        material.alphaTest > 0, material instanceof MeshStandardMaterial && Boolean(material.emissiveMap)].join("/");
+      if (variants.has(key)) return;
+      const sample = object instanceof Sprite ? new Sprite(object.material) : new Mesh(model.plane, material);
+      sample.layers.set(1);
+      variants.set(key, sample);
+    });
+    const renderDevice = renderer;
+    function compileVariant(sample: Mesh | Sprite, target: WebGLRenderTarget | null = null) {
+      warmGroup.add(sample);
+      renderDevice.setRenderTarget(target);
+      try {
+        return renderDevice.compileAsync(warmGroup, warmCamera, scene);
+      } finally {
+        sample.removeFromParent();
+        renderDevice.setRenderTarget(null);
+      }
+    }
+
+    function drawVariant(sample: Mesh | Sprite, target: WebGLRenderTarget | null = null) {
+      warmGroup.add(sample);
+      renderDevice.setRenderTarget(target);
+      if (!target) renderDevice.setViewport(0, 0, 24, 24);
+      try {
+        renderDevice.render(scene, warmCamera);
+      } finally {
+        sample.removeFromParent();
+        renderDevice.setRenderTarget(null);
+        renderDevice.setViewport(0, 0, width, height);
+      }
+    }
+
+    renderer.shadowMap.needsUpdate = false;
+    for (const sample of variants.values()) {
+      await nextSlice();
+      await compileVariant(sample);
+      await nextSlice();
+      drawVariant(sample);
+      await finishGpuSlice();
+    }
+    const logoSample = new Mesh(model.plane, album.stamp.clone());
+    model.materials.add(logoSample.material);
+    logoSample.layers.set(1);
+    logoTarget = new WebGLRenderTarget(24, 24, { depthBuffer: false });
+    await nextSlice();
+    await compileVariant(logoSample, logoTarget);
+    await nextSlice();
+    drawVariant(logoSample, logoTarget);
+    await finishGpuSlice();
+
+    lamp.shadow.needsUpdate = false;
+    const shadowSize = moon.shadow.mapSize.x;
+    moon.shadow.camera.layers.set(2);
+    moon.shadow.mapSize.setScalar(24);
+    for (const caster of depthVariants.values()) {
+      await nextSlice();
+      warmGroup.add(caster);
+      moon.shadow.needsUpdate = true;
+      renderer.shadowMap.needsUpdate = true;
+      renderer.render(scene, warmCamera);
+      warmGroup.remove(caster);
+      await finishGpuSlice();
+    }
+    moon.shadow.camera.layers.enable(0);
+    moon.shadow.mapSize.setScalar(shadowSize);
+    await nextSlice();
+    moon.shadow.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, warmCamera);
+    await finishGpuSlice();
+    await nextSlice();
+    lamp.shadow.needsUpdate = true;
+    renderer.shadowMap.needsUpdate = true;
+    renderer.render(scene, warmCamera);
+    await finishGpuSlice();
+    await nextSlice();
     draw(1);
+    await finishGpuSlice();
 
     return {
-      render(progress) {
+      async warmFirstFrame() {
+        await nextSlice();
+        draw(0);
+        lastProgress = 0;
+        await finishGpuSlice();
+      },
+      render(progress: number) {
         if (disposed || lastProgress === progress) return;
         lastProgress = progress;
         draw(progress);
       },
       resize,
       dispose,
+      pageBounds: () => pageBounds,
+      async setLogo(image: ImageBitmap | null, isCurrent: () => boolean) {
+        await nextSlice();
+        if (disposed || !isCurrent()) return false;
+        const next = image && stampTexture(image);
+        if (next && logoTarget) {
+          try {
+            // Only the sampler value changes. The cover uses the same linked program even when blank.
+            renderDevice.initTexture(next.texture);
+            const staged = logoSample.material;
+            const map = staged.map;
+            staged.map = next.texture;
+            try {
+              drawVariant(logoSample, logoTarget);
+            } finally {
+              staged.map = map;
+            }
+            await finishGpuSlice();
+          } catch (error) {
+            next.texture.dispose();
+            throw error;
+          }
+        }
+        if (disposed || !isCurrent()) {
+          next?.texture.dispose();
+          return false;
+        }
+        const previous = album.stamp.map;
+        album.stamp.map = next ? model.texture(next.texture) : album.emptyStamp;
+        if (image && next) {
+          const ratio = image.width / image.height;
+          const labelWidth = Math.min(0.67, 0.64 * ratio);
+          album.stamp.color.set(next.foil ? "#f4d5b9" : "#ffffff");
+          album.logo.scale.set(labelWidth, labelWidth / ratio, 1);
+        }
+        if (previous && previous !== album.emptyStamp) {
+          model.textures.delete(previous);
+          previous.dispose();
+        }
+        album.logo.visible = Boolean(image);
+        lastProgress = Number.NaN;
+        return true;
+      },
       lowerQuality() {
         if (low || disposed) return;
         low = true;
@@ -212,6 +379,7 @@ export async function createNightRoom(canvas: HTMLCanvasElement, options: NightR
           triangles: renderer?.info.render.triangles ?? 0,
           pixelRatio: renderer?.getPixelRatio() ?? 0,
           shadowSize: moon.shadow.mapSize.x,
+          programs: renderer?.info.programs?.length ?? 0,
         };
       },
     };

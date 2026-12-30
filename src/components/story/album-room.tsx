@@ -1,9 +1,7 @@
 export function AlbumRoom({
-  logo,
   coverTitle,
   openHint,
 }: {
-  logo: string;
   coverTitle: string;
   openHint: string;
 }) {
@@ -132,7 +130,7 @@ export function AlbumRoom({
             </div>
           </div>
           <div className="album-view-layer">
-            <div className="album-room-space">
+            <div className="album-room-space album-table-space">
               <div className="album-table">
                 <div className="album-table-top album-table-contents">
                   <div className="album-desk-notebook"></div>
@@ -148,7 +146,7 @@ export function AlbumRoom({
                       </div>
                       <div className="album-cover">
                         <div className="album-cover-front">
-                          <img src={logo} alt="" width="220" height="140" />
+                          <img data-album-cover-logo data-album-image alt="" width="220" height="140" />
                           <p>Kỷ niệm của tụi mình</p>
                         </div>
                         <div className="album-cover-lining"></div>
@@ -164,7 +162,6 @@ export function AlbumRoom({
           {openHint} <span>↓</span>
         </p>
       </div>
-      <div className="album-reading-surface" aria-hidden="true" hidden></div>
     </>
   );
 }

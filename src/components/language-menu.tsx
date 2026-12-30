@@ -2,7 +2,11 @@
 
 import { ChevronDownIcon, GlobeIcon } from "lucide-react";
 import { useLocale, useTranslations } from "next-intl";
-import { useTransition } from "react";
+import { useRef, useState, useTransition } from "react";
+import {
+  useLoadingFocusReturn,
+  useScreenLoading,
+} from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
@@ -20,12 +24,18 @@ const languageNames = { en: "English", vi: "Tiếng Việt" } as const;
 export function LanguageMenu() {
   const locale = useLocale();
   const t = useTranslations("preferences");
+  const trigger = useRef<HTMLButtonElement>(null);
+  const selectionUrl = useRef<string | null>(null);
+  const returnFocus = useLoadingFocusReturn();
+  const [menuOpen, setMenuOpen] = useState(false);
   const [pending, startTransition] = useTransition();
+  useScreenLoading(pending);
   const currentLanguage =
     locales.find((language) => language === locale) ?? defaultLocale;
 
   function changeLanguage(language: string) {
     if (pending || language === currentLanguage) return;
+    selectionUrl.current = location.href;
     const form = new FormData();
     form.set("locale", language);
     startTransition(async () => {
@@ -34,14 +44,22 @@ export function LanguageMenu() {
   }
 
   return (
-    <DropdownMenu>
+    <DropdownMenu
+      open={menuOpen}
+      onOpenChange={(open) => {
+        if (open && !pending) selectionUrl.current = null;
+        if (!open || !pending) setMenuOpen(open);
+      }}
+    >
       <DropdownMenuTrigger asChild>
         <Button
+          ref={trigger}
           type="button"
           size="sm"
           variant="ghost"
-          className={`h-9 ${styles.languageTrigger}`}
+          className={`h-9 aria-disabled:opacity-50 ${styles.languageTrigger}`}
           aria-busy={pending}
+          aria-disabled={pending}
           aria-label={`${t("language")} · ${languageNames[currentLanguage]}`}
         >
           <GlobeIcon aria-hidden="true" />
@@ -54,7 +72,17 @@ export function LanguageMenu() {
           />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="glass-surface">
+      <DropdownMenuContent
+        align="end"
+        className="glass-surface"
+        onCloseAutoFocus={(event) => {
+          const url = selectionUrl.current;
+          selectionUrl.current = null;
+          if (!url || !returnFocus) return;
+          event.preventDefault();
+          if (trigger.current) returnFocus(trigger.current, url);
+        }}
+      >
         <DropdownMenuRadioGroup
           aria-label={t("language")}
           value={currentLanguage}

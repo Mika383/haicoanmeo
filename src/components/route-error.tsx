@@ -2,6 +2,7 @@
 
 import { CircleAlertIcon } from "lucide-react";
 import { useTransition, type ReactNode } from "react";
+import { LoadingInline } from "./loading-screen";
 import { RouteStatus } from "./route-status";
 import styles from "./route-status.module.css";
 
@@ -35,7 +36,7 @@ export function RouteError({
             disabled={pending}
             onClick={() => startTransition(retry)}
           >
-            {pending ? loadingLabel : retryLabel}
+            {pending ? <LoadingInline>{loadingLabel}</LoadingInline> : retryLabel}
           </button>
           {homeLink}
         </>

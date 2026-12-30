@@ -3,7 +3,7 @@
 import Link from "@/components/route-link";
 import { useTranslations } from "next-intl";
 import { useActionState, useState } from "react";
-import { Button } from "@/components/ui/button";
+import { LoadingSubmit } from "@/components/loading-screen";
 import { signIn, signInWithGoogle } from "@/lib/auth/actions";
 import { AuthFeedback, AuthField, idle, SubmitAuth } from "./shared";
 
@@ -34,13 +34,13 @@ export function LoginForm() {
           maxLength={128}
         />
         <AuthFeedback state={state} />
-        <SubmitAuth label={t("signIn")} pending={pending} />
+        <SubmitAuth label={t("signIn")} pending={pending} screen />
       </form>
 
       <form action={signInWithGoogle}>
-        <Button type="submit" variant="outline" className="w-full">
+        <LoadingSubmit variant="outline" className="w-full">
           {t("googleSignIn")}
-        </Button>
+        </LoadingSubmit>
       </form>
 
       <Link

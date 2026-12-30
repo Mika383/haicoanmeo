@@ -4,6 +4,7 @@ import { cn } from "cn";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { useTranslations } from "next-intl";
 import { useState, type ComponentProps } from "react";
+import { LoadingInline, useScreenLoading } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -135,15 +136,18 @@ export function SubmitAuth({
   label,
   pending,
   form,
+  screen = false,
 }: {
   label: string;
   pending: boolean;
   form?: string;
+  screen?: boolean;
 }) {
   const t = useTranslations("auth");
+  useScreenLoading(screen && pending);
   return (
     <Button type="submit" form={form} disabled={pending}>
-      {pending ? t("working") : label}
+      {pending && !screen ? <LoadingInline>{t("working")}</LoadingInline> : label}
     </Button>
   );
 }

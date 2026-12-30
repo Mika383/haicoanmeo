@@ -4,17 +4,20 @@ import { cache } from "react";
 import { z } from "zod";
 import type { Prisma } from "@/generated/prisma/client";
 import { getPrisma } from "@/lib/prisma";
+import type { EditableMemory } from "./memory-values";
+import { profileCard, profileRevision, type OwnerProfile } from "./profile-values";
 import {
   asCalendarDate,
   calendarDate,
   homeCopySlots,
   homeImageSlots,
+  homeImageValues,
+  homePhoto,
+  storyPhoto,
   zodiacKey,
   type HomeCopySlot,
   type HomeImageSlot,
   type MemoryDetail,
-  type ProfileCard,
-  type ProfileField,
   type StoryPhoto,
   type TimelineItem,
   type TimelinePage,
@@ -52,9 +55,7 @@ export function visibleMediaFilter(
   };
 }
 
-export function storyPhoto(id: string, alt = "", width = 800): StoryPhoto {
-  return { id, alt, url: `/api/v1/story/media/${id}?w=${width}` };
-}
+export { storyPhoto } from "./fields";
 
 function decodeCursor(cursor: string | undefined) {
   if (!cursor || cursor.length > 150) return null;
@@ -169,28 +170,65 @@ export async function publicMemory(id: string): Promise<MemoryDetail | null> {
   };
 }
 
-export const readHomeImages = cache(async () => {
-  const images = await getPrisma().homeImage.findMany({
-    select: { slot: true, assetId: true, alt: true },
+export const editableMemorySelect = {
+  id: true, version: true, title: true, summary: true, body: true,
+  location: true, occurredOn: true, publishedAt: true, archivedAt: true, createdById: true,
+  images: { orderBy: { position: "asc" }, select: { assetId: true, alt: true } },
+} as const satisfies Prisma.MemorySelect;
+
+export function editableMemory(row: Prisma.MemoryGetPayload<{ select: typeof editableMemorySelect }>): EditableMemory {
+  return {
+    id: row.id, version: row.version, title: row.title, summary: row.summary, body: row.body,
+    location: row.location ?? "", date: asCalendarDate(row.occurredOn),
+    visibility: row.publishedAt ? "public" : "draft",
+    images: row.images.map(({ assetId, alt }) => ({ assetId, alt: alt ?? "" })),
+  };
+}
+
+export async function editMemoryIndex() {
+  const rows = await getPrisma().memory.findMany({
+    where: { archivedAt: null },
+    orderBy: [{ occurredOn: "asc" }, { id: "asc" }],
+    select: { id: true, occurredOn: true, publishedAt: true },
   });
+  return rows.map((row) => ({
+    id: row.id, date: asCalendarDate(row.occurredOn),
+    visibility: row.publishedAt ? "public" as const : "draft" as const,
+  }));
+}
+
+export async function editMemoryPage(ids: string[]) {
+  const rows = await getPrisma().memory.findMany({
+    where: { id: { in: ids }, archivedAt: null },
+    select: editableMemorySelect,
+  });
+  return rows.map(editableMemory);
+}
+
+const homePhotoSelect = { slot: true, assetId: true, alt: true } as const;
+
+export function homePhotos(images: { slot: string; assetId: string; alt: string | null }[]) {
   const photos: Partial<Record<HomeImageSlot, StoryPhoto>> = {};
   for (const key of homeImageSlots) {
     const image = images.find((entry) => entry.slot === key);
     if (image)
-      photos[key] = storyPhoto(
-        image.assetId,
-        image.alt ?? "",
-        key === "cover" || key === "ending" ? 1600 : 800,
-      );
+      photos[key] = homePhoto(key, { id: image.assetId, alt: image.alt ?? "" });
   }
   return photos;
-});
+}
 
-export async function readHomeSettings() {
-  const [settings, photos] = await Promise.all([
-    getPrisma().homeSettings.findUniqueOrThrow({ where: { id: 1 } }),
-    readHomeImages(),
-  ]);
+async function queryHomeImages() {
+  return homePhotos(await getPrisma().homeImage.findMany({ select: homePhotoSelect }));
+}
+
+export const readHomeImages = cache(queryHomeImages);
+
+export function homeTextRevision(settings: {
+  version: number;
+  counterPublic: boolean;
+  relationshipStart: Date | null;
+  copy: unknown;
+}) {
   const copy: Partial<Record<HomeCopySlot, string>> = {};
   if (
     settings.copy &&
@@ -198,7 +236,7 @@ export async function readHomeSettings() {
     !Array.isArray(settings.copy)
   ) {
     for (const key of homeCopySlots) {
-      const value = settings.copy[key];
+      const value = key in settings.copy ? Reflect.get(settings.copy, key) : undefined;
       if (typeof value === "string" && value) copy[key] = value;
     }
   }
@@ -209,75 +247,51 @@ export async function readHomeSettings() {
       ? asCalendarDate(settings.relationshipStart)
       : "",
     copy,
-    photos,
   };
 }
 
-export async function readProfileCards(
-  viewerId?: string,
-): Promise<ProfileCard[]> {
+export async function readHomeSettings(forEditing = false) {
+  const settingsRead = getPrisma().homeSettings.findUniqueOrThrow({ where: { id: 1 } });
+  // An editor must never pair a newer version with older images, including
+  // an image read that the site header may already have cached.
+  const [settings, photos] = forEditing
+    ? [await settingsRead, await queryHomeImages()] as const
+    : await Promise.all([settingsRead, readHomeImages()]);
+  return { ...homeTextRevision(settings), photos };
+}
+
+export async function readHomeEditRevision() {
+  const { photos, ...revision } = await readHomeSettings(true);
+  return { ...revision, images: homeImageValues(photos) };
+}
+
+export async function readHomeProfiles(viewerId?: string) {
   const people = await getPrisma().user.findMany({
     orderBy: { ownerSlot: "asc" },
     select: {
-      id: true,
-      ownerSlot: true,
-      name: true,
-      gender: true,
-      dateOfBirth: true,
-      storyProfile: {
-        select: {
-          displayName: true,
-          intro: true,
-          portraitId: true,
-          detailImage1Id: true,
-          detailImage2Id: true,
-          publicFields: true,
-          interests: true,
-          favoriteSong: true,
-          favoriteArtist: true,
-          favoriteMovie: true,
-          favoriteFood: true,
-        },
-      },
+      id: true, ownerSlot: true, name: true, gender: true, dateOfBirth: true,
+      storyProfile: { select: {
+        displayName: true, intro: true, portraitId: true, detailImage1Id: true, detailImage2Id: true,
+        publicFields: true, interests: true, favoriteSong: true, favoriteArtist: true,
+        favoriteMovie: true, favoriteFood: true, version: Boolean(viewerId),
+      } },
     },
   });
-  return people.map((person) => {
-    const profile = person.storyProfile;
-    const name =
-      profile?.displayName || person.name.trim().split(/\s+/).at(-1) || "";
-    const canSee = (field: ProfileField) =>
-      viewerId === person.id || profile?.publicFields.includes(field) === true;
+  let ownerProfile: OwnerProfile | undefined;
+  const cards = people.map((person) => {
     const dob = person.dateOfBirth ? asCalendarDate(person.dateOfBirth) : "";
-    const values = {
-      fullName: person.name,
-      gender: person.gender,
-      dateOfBirth: dob,
-      zodiac: dob ? zodiacKey(dob) : null,
-      interests: profile?.interests,
-      favoriteSong: profile?.favoriteSong,
-      favoriteArtist: profile?.favoriteArtist,
-      favoriteMovie: profile?.favoriteMovie,
-      favoriteFood: profile?.favoriteFood,
-    };
-    const details: ProfileCard["details"] = {};
-    for (const key of Object.keys(values) as (keyof typeof values)[]) {
-      const value = values[key];
-      if (value && canSee(key)) details[key] = value;
-    }
-    const photos = canSee("detailImages")
-      ? [profile?.detailImage1Id, profile?.detailImage2Id].flatMap((id) =>
-          id ? [storyPhoto(id, name, 1200)] : [],
-        )
-      : [];
-    return {
+    const account = {
       slot: person.ownerSlot,
-      name,
-      intro: profile?.intro ?? "",
-      details,
-      photos,
-      portrait: profile?.portraitId
-        ? storyPhoto(profile.portraitId, name)
-        : null,
+      fallbackName: person.name.trim().split(/\s+/).at(-1) || "",
+      details: {
+        fullName: person.name, gender: person.gender ?? undefined,
+        dateOfBirth: dob || undefined, zodiac: dob ? zodiacKey(dob) : undefined,
+      },
     };
+    const row = person.storyProfile;
+    const revision = profileRevision(row ? { ...row, version: row.version ?? 0 } : null);
+    if (viewerId === person.id) ownerProfile = { account, revision };
+    return profileCard(account, revision);
   });
+  return { cards, ownerProfile };
 }

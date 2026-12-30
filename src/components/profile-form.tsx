@@ -1,9 +1,9 @@
 "use client";
 
 import Link from "@/components/route-link";
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import { useActionState, useEffect, useRef, useState } from "react";
+import { LoadingInline, useLoadingPush } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -33,7 +33,7 @@ export function ProfileForm({
   today: string;
 }) {
   const t = useTranslations("profile");
-  const router = useRouter();
+  const push = useLoadingPush();
   const [state, action, saving] = useActionState(saveProfile, initialState);
   const [draft, setDraft] = useState(initial);
   const [saveConfirmation, setSaveConfirmation] = useState<ProfileState | null>(
@@ -280,7 +280,7 @@ export function ProfileForm({
               </Button>
             </DialogClose>
             <Button type="submit" form="admin-profile" disabled={saving}>
-              {t(saving ? "saving" : "save")}
+              {saving ? <LoadingInline>{t("saving")}</LoadingInline> : t("save")}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -307,7 +307,8 @@ export function ProfileForm({
               onClick={() => {
                 if (!leaving) return;
                 allowLeave.current = true;
-                if (typeof leaving === "string") router.push(leaving);
+                setLeaving(null);
+                if (typeof leaving === "string") push(leaving);
                 else leaving.requestSubmit();
               }}
             >

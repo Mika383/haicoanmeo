@@ -6,7 +6,7 @@ import {
   StoryManageSection,
   StoryManageShell,
 } from "@/components/story/manage-shell";
-import { Button } from "@/components/ui/button";
+import { LoadingSubmit } from "@/components/loading-screen";
 import { signOut } from "@/lib/auth/actions";
 import { requireOwner } from "@/lib/auth/server";
 import { getPrisma } from "@/lib/prisma";
@@ -73,9 +73,9 @@ export default async function SecurityPage({
 
       <StoryManageSection title={story("sessionSettings")}>
         <form action={signOut}>
-          <Button type="submit" variant="outline" className="h-11 px-4">
+          <LoadingSubmit variant="outline" className="h-11 px-4">
             {t("signOut")}
-          </Button>
+          </LoadingSubmit>
         </form>
       </StoryManageSection>
     </StoryManageShell>

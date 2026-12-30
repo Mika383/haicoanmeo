@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import { NextIntlClientProvider } from "next-intl";
 import { getLocale, getTranslations } from "next-intl/server";
-import type { ReactNode } from "react";
+import { Suspense, type ReactNode } from "react";
+import { LoadingProvider } from "@/components/loading-screen";
 import { SiteHeader } from "@/components/site-header";
+import { SiteHeaderFallback } from "@/components/site-navbar";
 import { ThemeProvider } from "@/components/theme-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
@@ -28,9 +30,13 @@ export default async function RootLayout({
       <body className="flex min-h-dvh flex-col antialiased">
         <NextIntlClientProvider>
           <ThemeProvider>
-            <SiteHeader />
-            {children}
-            <Toaster />
+            <LoadingProvider>
+              <Suspense fallback={<SiteHeaderFallback />}>
+                <SiteHeader />
+              </Suspense>
+              {children}
+              <Toaster />
+            </LoadingProvider>
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

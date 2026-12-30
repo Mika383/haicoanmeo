@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useTranslations } from "next-intl";
 import {
   createContext,
@@ -12,6 +11,7 @@ import {
   type ReactNode,
 } from "react";
 import { toast } from "sonner";
+import { LoadingInline, useLoadingPush } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -40,7 +40,7 @@ export function StoryEditor({
   archive?: boolean;
 }) {
   const t = useTranslations("story");
-  const router = useRouter();
+  const push = useLoadingPush();
   const form = useRef<HTMLFormElement>(null);
   const cleanExit = useRef(false);
   const [state, send, pending] = useActionState(action, {
@@ -65,12 +65,12 @@ export function StoryEditor({
     if (state.status === "saved") {
       cleanExit.current = true;
       toast.success(t("saved"));
-      if (state.href) router.push(state.href);
+      if (state.href) push(state.href);
     } else if (state.field) {
       const field = form.current?.elements.namedItem(state.field);
       if (field instanceof HTMLElement) field.focus();
     }
-  }, [state, router, t]);
+  }, [state, push, t]);
 
   useEffect(() => {
     if (!dirty && activeUploads === 0) return;
@@ -172,7 +172,9 @@ export function StoryEditor({
               className="h-11 px-4"
               disabled={activeUploads > 0 || pending}
             >
-              {pending ? t("savingChanges") : t(archive ? "archive" : "save")}
+              {pending ? (
+                <LoadingInline>{t("savingChanges")}</LoadingInline>
+              ) : t(archive ? "archive" : "save")}
             </Button>
             {activeUploads > 0 && (
               <span role="status" className="text-sm text-muted-foreground">
@@ -225,7 +227,8 @@ export function StoryEditor({
               onClick={() => {
                 if (!leaving) return;
                 cleanExit.current = true;
-                if (typeof leaving === "string") router.push(leaving);
+                setLeaving(null);
+                if (typeof leaving === "string") push(leaving);
                 else leaving.requestSubmit();
               }}
             >

@@ -1,8 +1,12 @@
-export function setupAlbumEntrance(gsap, stage, page) {
+export function setupAlbumEntrance(gsap, stage, paper, page) {
   const scene = stage.querySelector(".album-entrance");
-  const readingSurface = stage.querySelector(".album-reading-surface");
   const world = scene.querySelector(".album-world");
+  const spaces = world.querySelectorAll(
+    ".album-room-space:not(.album-table-space)",
+  );
+  const tableSpace = world.querySelector(".album-table-space");
   const tabletop = world.querySelector(".album-table-contents");
+  const surface = paper.querySelector(".album-page-surface");
   const rest = tabletop.querySelector(".album-rest");
   const hold = rest.querySelector(".album-hold");
   const cover = hold.querySelector(".album-cover");
@@ -13,8 +17,12 @@ export function setupAlbumEntrance(gsap, stage, page) {
   const controls = page.querySelector(".timeline-controls");
   const rise = { autoAlpha: 0, y: 21 };
   const settle = { autoAlpha: 1, y: 0, duration: 0.26, ease: "power2.out" };
-  const camera = { x: 28, y: -77, z: 115, pitch: -17, yaw: -13, zoom: 1 };
+  let camera;
   let frame;
+  let sequence;
+  let renderedProgress = 0;
+  let lastTransform;
+  let lastTableTransform;
 
   function measure() {
     const width = stage.clientWidth;
@@ -34,109 +42,127 @@ export function setupAlbumEntrance(gsap, stage, page) {
     const projectedScale = (bookScale * distance) / (distance - 5 * bookScale);
     const pageTop = (height - bookHeight * projectedScale) / 2;
     const pageRight = width / 2 - bookWidth * projectedScale;
+    const roomZoom = Math.min(1, height / (850 * fit));
+    const tableZoom = Math.min(
+      2.12,
+      Math.max(1.18, (width * 1.22) / (tabletop.clientWidth * fit)),
+    );
+    const tableRasterScale = Math.max(
+      1,
+      roomZoom * fit,
+      tableZoom * fit,
+      bookScale,
+    );
     frame = {
       fit,
       roomX: Math.max(-85, Math.min(112, (width - 390) * 0.3 - 70)),
-      roomZoom: Math.min(1, height / (850 * fit)),
+      roomZoom,
       albumZ: tableBack + rest.offsetTop,
       spreadX: -bookWidth / 2,
-      tableZoom: Math.min(
-        2.12,
-        Math.max(1.18, (width * 1.22) / (tabletop.clientWidth * fit)),
-      ),
+      tableZoom,
       bookZoom: bookScale / fit,
+      tableRasterScale,
       pageInset: `inset(${pageTop}px ${pageRight}px ${pageTop}px ${width / 2}px round 3px)`,
     };
+    // Paint the tabletop at its closest-view size. The camera cancels this layout zoom.
+    tableSpace.style.zoom = tableRasterScale;
     scene.style.setProperty("--album-perspective", `${distance}px`);
-    readingSurface.style.setProperty("--album-page-inset", frame.pageInset);
   }
 
   function positionCamera() {
     const scale = camera.zoom * frame.fit;
-    world.style.setProperty(
-      "--album-camera",
-      `scale3d(${scale}, ${scale}, ${scale}) rotateX(${camera.pitch}deg) rotateY(${camera.yaw}deg) translate3d(${-camera.x}px, ${-camera.y}px, ${-camera.z}px)`,
-    );
+    const pose = `rotateX(${camera.pitch}deg) rotateY(${camera.yaw}deg) translate3d(${-camera.x}px, ${-camera.y}px, ${-camera.z}px)`;
+    const transform = `scale3d(${scale}, ${scale}, ${scale}) ${pose}`;
+    if (transform !== lastTransform) {
+      lastTransform = transform;
+      for (const space of spaces) space.style.transform = transform;
+    }
+    const tableScale = scale / frame.tableRasterScale;
+    const tableTransform = `scale3d(${tableScale}, ${tableScale}, ${tableScale}) ${pose}`;
+    if (tableTransform !== lastTableTransform) {
+      lastTableTransform = tableTransform;
+      tableSpace.style.transform = tableTransform;
+    }
+  }
+
+  function buildSequence() {
+    camera = {
+      x: frame.roomX,
+      y: -77,
+      z: 115,
+      pitch: -17,
+      yaw: -13,
+      zoom: frame.roomZoom,
+    };
+    const titles = Array.from(heading.children);
+    const initial = { immediateRender: true };
+
+    return gsap
+      .timeline({ paused: true, defaults: { ease: "sine.inOut" } })
+      .set([...titles, viewport, controls], { ...rise, ...initial }, 0)
+      .set(surface, { opacity: 0, clipPath: frame.pageInset, ...initial }, 0)
+      .set([hint, endpaper], { autoAlpha: 1, ...initial }, 0)
+      .set(cover, { rotationY: 0, ...initial }, 0)
+      .addLabel("approach", 0)
+      .to(
+        camera,
+        {
+          x: 0,
+          y: 0,
+          z: frame.albumZ,
+          pitch: -90,
+          yaw: 0,
+          zoom: frame.tableZoom,
+          duration: 1.97,
+        },
+        "approach",
+      )
+      .to(hint, { autoAlpha: 0, duration: 0.35 }, "approach+=.18")
+      .addLabel("closeup", 1.97)
+      .to(camera, { zoom: frame.bookZoom, duration: 0.61 }, "closeup")
+      .addLabel("open", 2.58)
+      .to(cover, { rotationY: -179, duration: 0.86 }, "open")
+      .to(camera, { x: frame.spreadX, duration: 0.72 }, "open+=.04")
+      .addLabel("read", 3.44)
+      .to(endpaper, { autoAlpha: 0, duration: 0.2 }, "read")
+      .to(surface, { opacity: 1, duration: 0.15 }, "read+=.05")
+      .to(
+        surface,
+        { clipPath: "inset(0px 0px 0px 0px round 0px)", duration: 0.53 },
+        "read+=.05",
+      )
+      .to(titles, { ...settle, stagger: 0.05 }, "read+=.50")
+      .to(viewport, { ...settle }, "read+=.59")
+      .to(controls, { ...settle }, "read+=.66");
+  }
+
+  function render(progress) {
+    sequence.progress(progress, true);
+    positionCamera();
+    renderedProgress = progress;
+  }
+
+  function refresh(progress = renderedProgress) {
+    // Start from the original styles so seeking can skip any future tween.
+    sequence?.revert();
+    measure();
+    sequence = buildSequence();
+    render(progress);
   }
 
   scene.hidden = false;
-  readingSurface.hidden = false;
-  measure();
-  const sequence = gsap.timeline({
-    paused: true,
-    defaults: { ease: "sine.inOut" },
-  });
-  sequence
-    .addLabel("approach", 0)
-    .fromTo(
-      camera,
-      { ...camera, x: () => frame.roomX, zoom: () => frame.roomZoom },
-      {
-        x: 0,
-        y: 0,
-        z: () => frame.albumZ,
-        pitch: -90,
-        yaw: 0,
-        zoom: () => frame.tableZoom,
-        duration: 1.97,
-      },
-      "approach",
-    )
-    .fromTo(
-      hint,
-      { autoAlpha: 1 },
-      { autoAlpha: 0, duration: 0.35 },
-      "approach+=.18",
-    )
-    .addLabel("closeup", 1.97)
-    .to(camera, { zoom: () => frame.bookZoom, duration: 0.61 }, "closeup")
-    .addLabel("open", 2.58)
-    .fromTo(
-      cover,
-      { rotationY: 0 },
-      { rotationY: -179, duration: 0.86 },
-      "open",
-    )
-    .to(camera, { x: () => frame.spreadX, duration: 0.72 }, "open+=.04")
-    .addLabel("read", 3.44)
-    .fromTo(endpaper, { autoAlpha: 1 }, { autoAlpha: 0, duration: 0.2 }, "read")
-    .fromTo(
-      readingSurface,
-      { autoAlpha: 0 },
-      { autoAlpha: 1, duration: 0.15 },
-      "read+=.05",
-    )
-    .fromTo(
-      readingSurface,
-      { clipPath: () => frame.pageInset },
-      {
-        clipPath: "inset(0px 0px 0px 0px round 0px)",
-        duration: 0.53,
-        immediateRender: false,
-      },
-      "read+=.18",
-    )
-    .set(scene, { visibility: "hidden" }, "read+=.71")
-    .to(readingSurface, { autoAlpha: 0, duration: 0.26 }, "read+=.71")
-    .fromTo(heading.children, rise, { ...settle, stagger: 0.09 }, "read+=.73")
-    .fromTo(viewport, rise, settle, "read+=.82")
-    .fromTo(controls, rise, settle, "read+=.94");
+  refresh();
 
   return {
-    render(progress) {
-      sequence.progress(progress, true);
-      positionCamera();
-    },
-    refresh() {
-      measure();
-      sequence.invalidate();
-    },
+    render,
+    refresh,
     cleanup() {
-      world.style.removeProperty("--album-camera");
+      sequence.revert();
+      for (const space of spaces) space.style.removeProperty("transform");
+      tableSpace.style.removeProperty("transform");
+      tableSpace.style.removeProperty("zoom");
       scene.style.removeProperty("--album-perspective");
-      readingSurface.style.removeProperty("--album-page-inset");
       scene.hidden = true;
-      readingSurface.hidden = true;
     },
   };
 }

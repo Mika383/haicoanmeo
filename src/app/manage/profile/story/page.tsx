@@ -6,6 +6,7 @@ import {
   StoryManageShell,
 } from "@/components/story/manage-shell";
 import { StoryPhotoPicker } from "@/components/story/photo-editor";
+import { portraitPreparation } from "@/components/story/home-photo-preparation";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { requireOwner } from "@/lib/auth/server";
@@ -105,7 +106,7 @@ export default async function StoryProfileEditorPage() {
                 initial={id ? storyPhoto(id, "", 320) : null}
                 preparation={
                   field === "portraitId"
-                    ? { aspectRatio: 4 / 4.5 }
+                    ? portraitPreparation
                     : "sourceRatio"
                 }
               />

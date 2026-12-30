@@ -17,6 +17,7 @@ import { requireOwner } from "@/lib/auth/server";
 import { getPrisma } from "@/lib/prisma";
 import { localCalendarDate } from "@/lib/profile/fields";
 import { archiveMemory, saveMemory } from "@/lib/story/actions";
+import { memoryPhotoPreparation } from "@/components/story/home-photo-preparation";
 import { storyPhoto } from "@/lib/story/data";
 import { asCalendarDate } from "@/lib/story/fields";
 
@@ -115,7 +116,7 @@ export default async function MemoryEditorPage({
           <PhotoCollectionEditor
             review={{
               title: t("photos"),
-              preparation: { aspectRatio: 360 / 255, responsive: true },
+              preparation: memoryPhotoPreparation,
             }}
             initial={
               memory?.images.map((image) =>

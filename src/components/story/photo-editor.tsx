@@ -5,13 +5,12 @@ import {
   ArrowRight,
   FileImage,
   ImageOff,
-  LoaderCircle,
   Upload,
 } from "lucide-react";
 import Image from "next/image";
 import { useTranslations } from "next-intl";
 import { useContext, useId, useRef, useState } from "react";
-import { z } from "zod";
+import { LoadingInline } from "@/components/loading-screen";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -23,38 +22,14 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import type { StoryApiResponse } from "@/lib/story/api";
-import { maxStoryImageBytes, type StoryPhoto } from "@/lib/story/fields";
+import type { StoryPhoto } from "@/lib/story/fields";
+import { isSelectablePhoto, photoAccept, UploadRequestError, uploadStoryPhoto } from "./photo-upload";
 import { StoryEditorContext } from "./editor";
 import { preparePhotoJpeg } from "./photo-jpeg";
 import {
   PhotoPreparationDialog,
   type PhotoPreparation,
 } from "./photo-preparation";
-
-const reservation = z.object({
-  id: z.uuid(),
-  endpoint: z.url(),
-  fields: z.record(z.string(), z.string()),
-});
-const photoData = z.object({ id: z.uuid(), alt: z.string(), url: z.string() });
-
-class UploadRequestError extends Error {
-  constructor(readonly status: number) {
-    super("Upload request failed");
-  }
-}
-
-async function uploadRequest(body: object) {
-  const response = await fetch("/api/v1/story/uploads", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new UploadRequestError(response.status);
-  const result: StoryApiResponse<unknown> = await response.json();
-  return result.data;
-}
 
 type UploadIssue =
   | "uploadFailed"
@@ -104,19 +79,11 @@ function UploadPhoto({
   const original = review?.preparation === "original";
   const formatMessage = original ? "uploadBrandFormat" : "uploadFormat";
 
-  function isSelectablePhoto(file: File) {
-    return (
-      /^image\/(jpeg|png|webp|avif)$/.test(file.type) &&
-      file.size > 0 &&
-      (!original || file.size <= maxStoryImageBytes)
-    );
-  }
-
   async function upload(files: File[]) {
     if (running.current || !files.length) return;
     setError(null);
     setRetryFiles([]);
-    if (files.some((file) => !isSelectablePhoto(file))) {
+    if (files.some((file) => !isSelectablePhoto(file, original))) {
       setPhase("idle");
       setError(formatMessage);
       return;
@@ -132,48 +99,24 @@ function UploadPhoto({
           current: completed + 1,
           total: files.length,
         });
-        let id =
-          pendingReceipt.current?.file === selectedFile
-            ? pendingReceipt.current.id
-            : undefined;
-        if (!id) {
-          let file = selectedFile;
-          if (!review) {
-            setPhase("preparing");
-            try {
-              file = await preparePhotoJpeg(selectedFile);
-            } catch {
-              setPhase("idle");
-              setRetryFiles(files.slice(completed));
-              setError("uploadJpegFailed");
-              return;
-            }
+        const receipt = pendingReceipt.current?.file === selectedFile ? pendingReceipt.current.id : undefined;
+        let file = selectedFile;
+        if (!receipt && !review) {
+          setPhase("preparing");
+          try {
+            file = await preparePhotoJpeg(selectedFile);
+          } catch {
+            setPhase("idle");
+            setRetryFiles(files.slice(completed));
+            setError("uploadJpegFailed");
+            return;
           }
-          setPhase("sending");
-          const signed = reservation.parse(
-            await uploadRequest({
-              operation: "reserve",
-              bytes: file.size,
-              mime: file.type,
-            }),
-          );
-          const data = new FormData();
-          for (const [name, value] of Object.entries(signed.fields))
-            data.append(name, value);
-          data.append("file", file);
-          const sent = await fetch(signed.endpoint, {
-            method: "POST",
-            body: data,
-            signal: AbortSignal.timeout(90_000),
-          });
-          if (!sent.ok) throw new Error("Cloudinary upload failed");
-          id = signed.id;
-          pendingReceipt.current = { file: selectedFile, id };
         }
-        setPhase("verifying");
-        const photo = photoData.parse(
-          await uploadRequest({ operation: "finalize", id }),
-        );
+        const photo = await uploadStoryPhoto(file, {
+          receipt,
+          onPhase: setPhase,
+          onReceipt: (id) => { pendingReceipt.current = { file: selectedFile, id }; },
+        });
         pendingReceipt.current = null;
         onPhoto(photo);
         completed += 1;
@@ -209,7 +152,7 @@ function UploadPhoto({
         ref={input}
         type="file"
         multiple={multiple && !review}
-        accept="image/jpeg,image/png,image/webp,image/avif"
+        accept={photoAccept}
         className="sr-only"
         tabIndex={-1}
         aria-hidden="true"
@@ -217,7 +160,7 @@ function UploadPhoto({
           const files = Array.from(event.currentTarget.files ?? []);
           event.currentTarget.value = "";
           if (review && files[0]) {
-            if (isSelectablePhoto(files[0])) {
+            if (isSelectablePhoto(files[0], original)) {
               setSelected(files[0]);
             } else {
               setPhase("idle");
@@ -237,14 +180,7 @@ function UploadPhoto({
           disabled={busy}
           onClick={() => input.current?.click()}
         >
-          {busy ? (
-            <LoaderCircle
-              className="motion-safe:animate-spin"
-              aria-hidden="true"
-            />
-          ) : (
-            <Upload aria-hidden="true" />
-          )}
+          <Upload aria-hidden="true" />
           {t(replace ? "replacePhoto" : selectLabel)}
         </Button>
         {retryFiles.length > 0 && (
@@ -267,22 +203,26 @@ function UploadPhoto({
       >
         {busy && progress && (
           <>
-            {t(
-              phase === "preparing"
-                ? "cropPreparing"
-                : phase === "verifying"
-                  ? "verifyingPhoto"
-                  : "uploading",
-            )}
-            {multiple && (
-              <>
-                {" "}
-                {t("uploadPhotoProgress", {
-                  current: progress.current,
-                  total: progress.total,
-                })}
-              </>
-            )}
+            <LoadingInline announce={false}>
+              <span>
+                {t(
+                  phase === "preparing"
+                    ? "cropPreparing"
+                    : phase === "verifying"
+                      ? "verifyingPhoto"
+                      : "uploading",
+                )}
+                {multiple && (
+                  <>
+                    {" "}
+                    {t("uploadPhotoProgress", {
+                      current: progress.current,
+                      total: progress.total,
+                    })}
+                  </>
+                )}
+              </span>
+            </LoadingInline>
             <span className="block wrap-anywhere">{progress.name}</span>
           </>
         )}

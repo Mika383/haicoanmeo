@@ -216,15 +216,6 @@ export function prepareAlbum(
         if (mirror !== "logo" && mirror !== "motif") return;
         const url = await copyForPaint(element, 1060);
         if (!url) return;
-        if (mirror === "logo") {
-          const coverLogo = root.querySelector<HTMLImageElement>(
-            "[data-album-cover-logo]",
-          );
-          if (coverLogo) {
-            coverLogo.src = url;
-            void decodeImage(coverLogo, signal);
-          }
-        }
         root.style.setProperty(
           mirror === "logo" ? "--story-logo" : "--story-motif",
           `url("${url}")`,

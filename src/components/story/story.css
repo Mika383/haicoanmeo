@@ -194,7 +194,9 @@ html.has-story-scrollbar::-webkit-scrollbar { display: none; }
 .story-app .book.cinematic .book-stage { height: 100svh; isolation: isolate; perspective: 2100px; overflow: clip; }
 .story-app .page-curl-shadow { position: absolute; z-index: 1; inset: 0 auto 0 0; width: 75px; pointer-events: none; opacity: 0; background: linear-gradient(90deg, oklch(24% .044 25 / .74), transparent); }
 .story-app .book.cinematic .book-paper { position: absolute; z-index: 2; inset: 0; }
-.story-app .book.cinematic .album-page-surface { display: block; position: absolute; inset: 0; isolation: isolate; opacity: 0; clip-path: inset(50%); will-change: clip-path; }
+.story-app .book.cinematic .album-page-surface { display: block; position: absolute; inset: 0; isolation: isolate; visibility: hidden; opacity: 0; clip-path: inset(50%); }
+.story-app .book.cinematic .album-page-surface[data-album-paper-visible] { visibility: visible; }
+.story-app .album-page-surface[data-album-paper-visible] { will-change: clip-path; }
 .story-app .book.cinematic .book-paper > .timeline-page { background: transparent; }
 .story-app .book.cinematic .book-paper > .timeline-page::before { content: none; }
 .story-app .book.cinematic .timeline-page { position: relative; display: flex; flex-direction: column; justify-content: center; height: 100%; padding-block: 18px; }
@@ -808,772 +810,120 @@ html.has-story-scrollbar::-webkit-scrollbar { display: none; }
   .story-app .clock-scene { display: none; }
 }
 
-/* album-entrance */
-.story-app .album-entrance {
-  position: absolute;
-  z-index: 0;
-  inset: 0;
-  overflow: clip;
-  background: var(--cream);
-  pointer-events: none;
-}
-
-.story-app .album-world {
-  --album-room-left: -370px;
-  --album-room-back: -270px;
-  --album-wall-top: -850px;
-  --album-floor-level: 226px;
-  --album-table-back: -70px;
-  --album-table-depth: 286px;
-  --oak-light: oklch(82% .088 70);
-  --oak: oklch(72% .095 61);
-  --oak-shade: oklch(54% .082 52);
-  --window-trim: oklch(97% .025 67);
-  --warm-shadow: oklch(39% .077 41 / .28);
-  --sunlight: oklch(98% .073 89 / .58);
+/* Night room and its handoff to the timeline */
+.story-app .album-entrance,
+.story-app .night-room-poster,
+.story-app .night-room-poster img,
+.story-app .night-room-canvas {
   position: absolute;
   inset: 0;
-}
-
-/* Independent paint layers prevent the wall planes and table from cutting through the props. */
-.story-app .album-view-layer {
-  position: absolute;
-  inset: 0;
-  isolation: isolate;
-  perspective: var(--album-perspective, 2000px);
-}
-
-.story-app .album-room-space {
-  position: absolute;
-  inset: 50% auto auto 50%;
-  width: 0;
-  height: 0;
-  transform-origin: 0 0;
-  transform-style: preserve-3d;
-  will-change: transform;
-}
-
-.story-app .album-back-wall, .story-app .album-left-wall {
-  position: absolute;
-  left: var(--album-room-left);
-  top: var(--album-wall-top);
-  height: calc(var(--album-floor-level) - var(--album-wall-top));
-  border-bottom: 14px solid oklch(85% .042 49);
-  box-shadow: inset 0 -3px oklch(95% .034 58);
-}
-
-.story-app .album-back-wall {
-  --window-left: 46px;
-  --window-top: 430px;
-  --window-width: 430px;
-  --window-height: 272px;
-  width: 1800px;
-  transform: translateZ(var(--album-room-back));
-  background: radial-gradient(ellipse 265px 200px at 816px 590px, oklch(99% .079 82 / .7), transparent 79%),
-    radial-gradient(ellipse 540px 440px at 260px 610px, oklch(95% .044 54 / .66), transparent),
-    linear-gradient(111deg, oklch(89% .052 36), oklch(77% .085 33));
-}
-
-.story-app .album-left-wall {
-  left: calc(var(--album-room-left) - 1500px);
-  width: 1500px;
-  transform-origin: right center;
-  transform: translateZ(var(--album-room-back)) rotateY(90deg);
-  background: linear-gradient(270deg, oklch(77% .069 44), oklch(88% .049 48) 34%, oklch(80% .067 43));
-}
-
-.story-app .album-floor {
-  position: absolute;
-  left: var(--album-room-left);
-  top: var(--album-floor-level);
-  width: 1800px;
-  height: 1500px;
-  transform-origin: center top;
-  transform: translateZ(var(--album-room-back)) rotateX(90deg);
-  background: radial-gradient(ellipse 119px 148px at 863px 477px, var(--warm-shadow), transparent 88%),
-    radial-gradient(ellipse 96px 84px at 370px 567px, var(--warm-shadow), transparent 88%),
-    radial-gradient(ellipse 170px 48px at 778px 114px, var(--warm-shadow), transparent 90%),
-    radial-gradient(ellipse 280px 205px at 365px 360px, var(--warm-shadow), transparent 76%),
-    radial-gradient(ellipse 450px 300px at 300px 450px, var(--sunlight), transparent 73%),
-    repeating-linear-gradient(90deg, oklch(54% .077 49 / .30) 0 2px, transparent 2px 71px, oklch(90% .056 76 / .18) 71px 144px),
-    linear-gradient(175deg, var(--oak-shade), var(--oak-light) 35%, var(--oak));
-}
-
-.story-app .album-floor::before, .story-app .album-floor::after { content: ''; position: absolute; }
-.story-app .album-floor::before {
-  inset: 188px auto auto 62px;
-  width: 630px;
-  height: 568px;
-  border: 9px double oklch(89% .057 21);
-  border-radius: 36px;
-  background: radial-gradient(ellipse at 51% 40%, var(--warm-shadow), transparent 68%),
-    repeating-linear-gradient(0deg, oklch(97% .035 24 / .13) 0 2px, transparent 2px 8px),
-    linear-gradient(142deg, oklch(82% .071 15), oklch(76% .068 11));
-  box-shadow: 3px 5px 9px var(--warm-shadow), inset 0 0 0 2px oklch(68% .078 14 / .48);
-}
-.story-app .album-floor::after {
-  inset: 193px auto auto 150px;
-  width: 370px;
-  height: 570px;
-  transform: skewX(21deg);
-  background: linear-gradient(90deg, transparent 48%, oklch(60% .067 48 / .19) 49% 52%, transparent 53%),
-    repeating-linear-gradient(0deg, transparent 0 181px, oklch(60% .067 48 / .17) 183px 195px, transparent 198px 204px),
-    linear-gradient(151deg, var(--sunlight), oklch(97% .076 86 / .24) 76%, transparent);
-  mask-image: linear-gradient(transparent, var(--ink) 32%, var(--ink) 77%, transparent);
-}
-
-.story-app .album-window {
-  position: absolute;
-  top: var(--window-top);
-  left: var(--window-left);
-  width: var(--window-width);
-  height: var(--window-height);
-  border: 10px solid var(--window-trim);
-  border-radius: 18px 18px 4px 4px;
-  box-shadow: 3px 8px 0 oklch(68% .058 43 / .43), 0 0 38px oklch(98% .06 87 / .44);
-  background: oklch(91% .042 117);
-}
-
-.story-app .album-window-glass {
-  position: absolute;
-  inset: 0;
-  overflow: hidden;
-  border-radius: 9px 9px 2px 2px;
-  background: radial-gradient(ellipse at 27% 24%, oklch(99% .077 89) 0 9%, oklch(98% .065 88 / .42) 10% 15%, transparent 28%),
-    radial-gradient(ellipse at 11% 122%, oklch(73% .088 128) 0 44%, transparent 44.5%),
-    radial-gradient(ellipse at 83% 121%, oklch(80% .068 137) 0 52%, transparent 52.5%),
-    linear-gradient(163deg, oklch(89% .048 203), oklch(97% .045 88) 67%, oklch(85% .077 117));
-  box-shadow: inset 0 0 12px oklch(56% .065 131 / .27);
-}
-
-.story-app .album-window-cloud {
-  position: absolute;
-  inset: 24% auto auto 49%;
-  width: 85px;
-  height: 22px;
-  border-radius: 80% 90% 40% 40%;
-  background: oklch(99% .019 76 / .78);
-  box-shadow: 38px 13px 0 -4px oklch(99% .019 76 / .56), -146px 23px 0 -4px oklch(99% .024 76 / .58);
-}
-
-.story-app .album-garden-tree { position: absolute; width: 96px; height: 126px; }
-.story-app .album-garden-tree-far { bottom: 2%; left: -2%; scale: .72; transform-origin: bottom left; --leaf: oklch(66% .081 131); }
-.story-app .album-garden-tree-near { bottom: 6%; right: -1%; --leaf: oklch(60% .104 137); }
-.story-app .album-garden-tree::before, .story-app .album-garden-tree::after { content: ''; position: absolute; }
-.story-app .album-garden-tree::before {
-  inset: 37% 31% 0 25%;
-  background: linear-gradient(95deg, oklch(65% .067 55), oklch(54% .067 54));
-  clip-path: polygon(45% 100%, 44% 45%, 3% 11%, 13% 7%, 47% 32%, 49% 0, 59% 0, 58% 46%, 91% 21%, 98% 23%, 61% 62%, 66% 100%);
-}
-.story-app .album-garden-tree::after {
-  inset: 0 0 29%;
-  background: radial-gradient(ellipse at 35% 26%, color-mix(in oklch, var(--leaf) 77%, var(--paper)) 0 22%, transparent 24%),
-    radial-gradient(ellipse at 66% 42%, var(--leaf) 0 39%, transparent 40%),
-    radial-gradient(ellipse at 26% 67%, var(--leaf) 0 34%, transparent 35%);
-}
-.story-app .album-garden-flowers {
-  position: absolute;
-  inset: auto 0 0;
-  height: 29%;
-  background: radial-gradient(circle at 12px 16px, oklch(90% .065 347) 0 3px, transparent 3.5px) 0 13px / 33px 39px,
-    radial-gradient(circle at 7px 11px, oklch(95% .069 87) 0 2.5px, transparent 3px) 8px 14px / 45px 32px,
-    linear-gradient(8deg, oklch(66% .089 128), transparent 73%);
-  mask-image: linear-gradient(transparent, var(--ink) 40%);
-}
-
-.story-app .album-window-frame {
-  position: absolute;
-  inset: 0;
-  border-radius: 9px 9px 2px 2px;
-  background: linear-gradient(90deg, transparent 32.5%, var(--window-trim) 32.5% 34.2%, transparent 34.2% 65.8%, var(--window-trim) 65.8% 67.5%, transparent 67.5%),
-    linear-gradient(180deg, transparent 29%, var(--window-trim) 29% 32%, transparent 32%);
-  border: 1px solid oklch(86% .036 70);
-}
-
-.story-app .album-window::after {
-  content: '';
-  position: absolute;
-  inset: calc(100% + 5px) -13px auto;
-  height: 8px;
-  background: linear-gradient(var(--window-trim) 52%, oklch(81% .058 51) 53%);
-  box-shadow: 0 5px 7px var(--warm-shadow);
-}
-
-.story-app .album-curtain {
-  position: absolute;
-  top: calc(var(--window-top) - 13px);
-  width: 51px;
-  height: calc(var(--window-height) + 29px);
-  background: repeating-linear-gradient(90deg, oklch(98% .031 72 / .88) 0 7px, oklch(81% .061 54 / .53) 12px, oklch(98% .031 72 / .7) 18px);
-  clip-path: polygon(0 0, 100% 0, 84% 42%, 100% 98%, 54% 100%, 3% 96%, 13% 52%);
-}
-.story-app .album-curtain-left { left: calc(var(--window-left) - 12px); }
-.story-app .album-curtain-right { left: calc(var(--window-left) + var(--window-width) - 30px); }
-
-.story-app .album-wall-shelf { position: absolute; inset: 535px auto auto 515px; width: 145px; height: 87px; }
-.story-app .album-wall-shelf::after {
-  content: '';
-  position: absolute;
-  inset: 100% 0 auto;
-  height: 10px;
-  border-radius: 2px;
-  background: linear-gradient(var(--oak-light), var(--oak-shade));
-  box-shadow: 3px 4px 9px var(--warm-shadow);
-}
-.story-app .album-shelf-plant.mini-plant {
-  --balcony-white: var(--paper);
-  --petal: oklch(76% .105 17);
-  --petal-edge: oklch(88% .069 17);
-  position: absolute;
-  inset: auto auto 0 8px;
-  width: 65px;
-}
-.story-app .album-shelf-stack {
-  position: absolute;
-  inset: auto 9px 0 auto;
-  width: 69px;
-  height: 10px;
-  border: 2px solid oklch(63% .077 126);
-  border-radius: 3px 1px 1px 3px;
-  box-shadow: -6px -10px 0 -1px oklch(75% .098 19), -1px -18px 0 -2px oklch(60% .073 44);
-  background: var(--paper);
-}
-
-.story-app .album-bookcase {
-  position: absolute;
-  inset: -230px auto auto 302px;
-  width: 224px;
-  height: 456px;
-  transform: translateZ(-174px);
-  transform-style: preserve-3d;
-}
-.story-app .album-bookcase-face {
-  position: absolute;
-  inset: 0;
-  display: grid;
-  grid-template-rows: 1fr .88fr 1.04fr;
-  border: 9px solid var(--oak-shade);
-  background: linear-gradient(111deg, var(--oak-shade), oklch(42% .068 47));
-}
-.story-app .album-bookcase::before, .story-app .album-bookcase-side {
-  position: absolute;
-  top: 0;
-  left: 0;
-  background: linear-gradient(95deg, var(--oak-shade), var(--oak));
-}
-.story-app .album-bookcase::before {
-  content: '';
   width: 100%;
-  height: 78px;
-  transform-origin: center top;
-  transform: rotateX(-90deg);
+  height: 100%;
 }
-.story-app .album-bookcase-side { width: 78px; height: 100%; transform-origin: left center; transform: rotateY(90deg); }
-.story-app .album-bookcase-shelf {
-  position: relative;
-  border-bottom: 9px solid var(--oak);
-  box-shadow: inset 0 8px 15px oklch(34% .067 43 / .32), 0 2px var(--oak-shade);
-}
-.story-app .album-room-books { position: absolute; inset: auto auto 1px 16px; display: flex; align-items: end; }
-.story-app .album-room-books-short { left: auto; right: 12px; scale: .77; transform-origin: right bottom; }
-.story-app .album-room-books i {
-  width: 14px;
-  height: 77px;
-  border-radius: 2px 3px 1px 1px;
-  background: linear-gradient(0deg, transparent 8px, oklch(97% .033 64 / .55) 9px 11px, transparent 12px calc(100% - 12px), oklch(97% .033 64 / .43) calc(100% - 11px) calc(100% - 9px), transparent calc(100% - 8px)),
-    linear-gradient(90deg, var(--warm-shadow), transparent 42%), var(--book-color, oklch(77% .09 20));
-}
-.story-app .album-room-books i:nth-child(2) { --book-color: oklch(69% .079 137); height: 92px; width: 19px; }
-.story-app .album-room-books i:nth-child(3) { --book-color: oklch(84% .08 75); height: 85px; }
-.story-app .album-room-books i:nth-child(4) { --book-color: oklch(68% .082 16); height: 69px; width: 22px; }
-.story-app .album-room-books i:nth-child(5) { --book-color: oklch(77% .047 258); height: 71px; transform: rotate(-8deg); transform-origin: bottom left; }
-.story-app .album-shelf-vase {
-  position: absolute;
-  inset: auto 23px 1px auto;
-  width: 37px;
-  height: 53px;
-  border-radius: 35% 35% 45% 45% / 24% 24% 34% 34%;
-  background: linear-gradient(94deg, oklch(71% .083 42), oklch(91% .058 60) 35%, oklch(81% .078 56));
-}
-.story-app .album-shelf-vase::before { content: ''; position: absolute; inset: -4px 22% auto; height: 8px; border-radius: 50%; border: 2px solid oklch(91% .049 59); background: var(--oak-shade); }
-.story-app .album-shelf-box {
-  position: absolute;
-  inset: auto auto 1px 15px;
-  width: 64px;
-  height: 49px;
-  border: 2px solid oklch(86% .077 58);
-  border-top-width: 6px;
-  border-radius: 3px;
-  background: radial-gradient(ellipse 9px 2px at 50% 40%, var(--oak-shade) 95%, transparent),
-    repeating-linear-gradient(0deg, var(--oak) 0 3px, var(--oak-light) 3px 5px);
-}
-.story-app .album-bookcase-doors { display: flex; gap: 3px; padding: 5px 2px 1px; }
-.story-app .album-bookcase-doors i {
-  flex: 1;
-  border: 3px solid var(--oak);
-  box-shadow: inset 0 0 0 1px var(--oak-light);
-  background: radial-gradient(circle 3px at 82% 46%, var(--paper) 96%, transparent), linear-gradient(97deg, var(--oak), var(--oak-light));
-}
-.story-app .album-bookcase-doors i + i { scale: -1 1; }
-
-.story-app .album-room-lamp { position: absolute; inset: -113px 12px auto auto; width: 92px; height: 113px; }
-.story-app .album-room-lamp::before {
-  content: '';
-  position: absolute;
-  inset: -26px -41px -14px;
-  background: radial-gradient(ellipse, oklch(99% .081 84 / .63), transparent 68%);
-}
-.story-app .album-room-lamp i {
-  position: absolute;
-  inset: 45% 47% 8%;
-  border-radius: 4px;
-  background: linear-gradient(90deg, var(--oak-shade), var(--oak-light));
-}
-.story-app .album-room-lamp i::after {
-  content: '';
-  position: absolute;
-  inset: auto -14px -4px;
-  height: 11px;
-  border-radius: 50%;
-  background: linear-gradient(var(--oak-light), var(--oak-shade));
-}
-.story-app .album-room-lamp::after {
-  content: '';
-  position: absolute;
-  inset: 0 0 43%;
-  clip-path: polygon(20% 0, 80% 0, 100% 92%, 83% 100%, 17% 100%, 0 92%);
-  background: repeating-linear-gradient(90deg, transparent 0 4px, oklch(69% .09 57 / .14) 4px 5px, transparent 5px 8px),
-    radial-gradient(ellipse at 50% 84%, var(--paper), oklch(91% .089 81) 60%, oklch(83% .09 68));
-}
-
-.story-app .album-table {
-  position: absolute;
-  top: 0;
-  left: -250px;
-  width: 500px;
-  height: var(--album-table-depth);
-  transform-style: preserve-3d;
-}
-
-.story-app .album-table-top {
-  position: absolute;
-  inset: 0;
-  transform-origin: center top;
-  transform: translateZ(var(--album-table-back)) rotateX(90deg);
-  transform-style: preserve-3d;
-}
-
-.story-app .album-table-surface {
-  position: absolute;
-  inset: 0;
-  transform: translateZ(1px);
-  background: linear-gradient(136deg, var(--sunlight), transparent 62%),
-    repeating-linear-gradient(2deg, oklch(50% .06 53 / .13) 0 1px, transparent 1px 5px, oklch(94% .055 70 / .18) 5px 6px, transparent 6px 12px),
-    linear-gradient(180deg, var(--oak), var(--oak-light));
-}
-
-.story-app .album-table-surface::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  clip-path: polygon(0 0, 53% 0, 74% 100%, 12% 100%);
-  background: repeating-linear-gradient(9deg, transparent 0 29px, oklch(62% .067 54 / .12) 30px 38px, transparent 40px 72px),
-    linear-gradient(111deg, var(--sunlight), oklch(99% .061 89 / .23));
-}
-
-.story-app .album-table-front, .story-app .album-table-side {
-  position: absolute;
-  inset: 0 0 auto;
-  height: 18px;
-  background: linear-gradient(var(--oak-light), var(--oak) 18%, var(--oak-shade));
-}
-
-.story-app .album-table-front { transform: translateZ(calc(var(--album-table-back) + var(--album-table-depth))); }
-.story-app .album-table-side {
-  width: var(--album-table-depth);
-  transform-origin: left center;
-  transform: translateZ(var(--album-table-back)) rotateY(-90deg);
-  background: linear-gradient(var(--oak), var(--oak-shade));
-}
-
-.story-app .album-table-leg {
-  position: absolute;
-  top: 17px;
-  width: 24px;
-  height: calc(var(--album-floor-level) - 17px);
-  transform: translateZ(var(--leg-depth));
-  transform-style: preserve-3d;
-  --leg-depth: calc(var(--album-table-back) + var(--album-table-depth) - 13px);
-  background: linear-gradient(90deg, var(--oak-shade), var(--oak) 24%, var(--oak-light) 64%, var(--oak));
-}
-.story-app .album-table-leg::after {
-  content: '';
-  position: absolute;
-  inset: 0;
-  transform-origin: left center;
-  transform: rotateY(90deg);
-  background: linear-gradient(90deg, var(--oak), var(--oak-shade));
-}
-.story-app .album-table-leg-left { left: 25px; }
-.story-app .album-table-leg-right { right: 25px; }
-.story-app .album-table-leg-back { --leg-depth: calc(var(--album-table-back) + 36px); }
-
-.story-app .album-rest {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  translate: -50% -50% 6px;
-  width: 162px;
-  aspect-ratio: .9;
-  transform-style: preserve-3d;
-}
-
-.story-app .album-desk-shadow {
-  position: absolute;
-  inset: -6px -9px -12px -4px;
-  translate: 0 0 -4px;
-  background: radial-gradient(ellipse, oklch(33% .079 42 / .43), transparent 72%);
-}
-
-.story-app .album-hold, .story-app .album-cover, .story-app .album-leaves, .story-app .album-cover-front, .story-app .album-cover-lining { position: absolute; inset: 0; }
-.story-app .album-hold, .story-app .album-cover { transform-style: preserve-3d; }
-.story-app .album-cover { transform-origin: left center; }
-
-.story-app .album-leaves {
-  border-radius: 2px 5px 5px 2px;
-  background: var(--cream);
-  box-shadow: 0 1px var(--line), 0 3px var(--paper), 0 4px var(--line), 0 6px oklch(62% .091 25);
-  translate: 0 0 -1px;
-}
-
-.story-app .album-endpaper {
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(90deg, oklch(63% .076 33 / .21), transparent 8%),
-    linear-gradient(138deg, var(--paper), transparent 76%);
-}
-
-.story-app .album-endpaper::before {
-  content: '';
-  position: absolute;
-  inset: 9%;
-  border: 1px solid color-mix(in oklch, var(--line) 58%, transparent);
-  box-shadow: 0 0 0 3px var(--paper), 0 0 0 4px color-mix(in oklch, var(--line) 42%, transparent);
-}
-
-.story-app .album-cover-front, .story-app .album-cover-lining {
-  backface-visibility: hidden;
-  border-radius: 3px 5px 5px 3px;
-}
-
-.story-app .album-cover-front {
-  display: grid;
-  place-content: center;
-  justify-items: center;
-  color: var(--deep);
-  text-align: center;
-  background: repeating-linear-gradient(0deg, oklch(100% .015 20 / .12) 0 1px, transparent 1px 3px),
-    repeating-linear-gradient(90deg, oklch(56% .07 15 / .08) 0 1px, transparent 1px 3px),
-    linear-gradient(90deg, oklch(77% .09 15), oklch(86% .073 17) 8%, oklch(91% .052 25) 70%);
-  border: 1px solid oklch(67% .086 24);
-  box-shadow: inset 0 0 0 2px oklch(96% .036 22 / .5);
-  container-type: inline-size;
-}
-
-.story-app .album-cover-front::before {
-  content: '';
-  position: absolute;
-  inset: 7%;
-  border: 1px solid oklch(62% .073 27 / .38);
-}
-
-.story-app .album-cover-front img { width: 68%; height: auto; }
-.story-app .album-cover-front img:not([src]) { visibility: hidden; }
-.story-app .album-cover-front p { margin-top: 8%; font: italic 500 8cqi/1.25 var(--display); }
-.story-app .album-cover-lining {
-  transform: rotateY(180deg);
-  background: linear-gradient(270deg, oklch(71% .07 34 / .32), transparent 12%), var(--paper);
-  border: 2px solid oklch(79% .077 23);
-}
-
+.story-app .book:not(.cinematic) .album-entrance { display: none; }
+.story-app .album-entrance { z-index: 0; overflow: clip; pointer-events: none; background: #30221f; }
+.story-app .album-entrance[data-night-covered] { visibility: hidden; }
+.story-app .night-room-poster img { object-fit: cover; }
+.story-app .album-entrance[data-night-painted] .night-room-poster { visibility: hidden; }
+.story-app .album-entrance[data-night-painted][data-night-fade] .night-room-poster { transition: visibility 0s 200ms; }
+.story-app .night-room-canvas { z-index: 1; opacity: 0; }
+.story-app .album-entrance[data-night-painted] .night-room-canvas { opacity: 1; }
+.story-app .night-room-canvas[data-night-retired] { opacity: 1; }
+.story-app .album-entrance[data-night-fade] .night-room-canvas { transition: opacity 200ms ease-out; }
 .story-app .album-entrance-hint {
   position: absolute;
+  z-index: 3;
   inset: auto auto clamp(28px, 6svh, 62px) calc(50% - var(--index-gutter) / 2);
   translate: -50% 0;
   padding: 7px 14px;
   border-radius: 30px;
-  background: color-mix(in oklch, var(--paper) 81%, transparent);
+  background: #30221f;
+  color: #fff3e8;
   font-size: .8rem;
   white-space: nowrap;
 }
-.story-app .album-entrance-hint span { margin-inline-start: 4px; color: var(--rose); }
-
-@media (max-width: 550px) {
-  .story-app .album-wall-shelf { top: 720px; left: 286px; width: 142px; height: 55px; }
-  .story-app .album-shelf-plant.mini-plant { width: 43px; }
-  .story-app .album-shelf-stack { right: 6px; width: 52px; }
-}
-
-/* album-furnishings */
-.story-app .album-left-wall-art {
-  position: absolute;
-  top: calc(var(--album-wall-top) + 470px);
-  left: calc(var(--album-room-left) - 468px);
-  width: 470px;
-  height: 275px;
-  transform-origin: right center;
-  transform: translateZ(var(--album-room-back)) rotateY(90deg);
-}
-
-.story-app .album-wall-print {
-  position: absolute;
-  border: 6px solid oklch(58% .076 50);
-  border-radius: 2px;
-  background: var(--cream);
-  box-shadow: 5px 5px 9px var(--warm-shadow), inset 0 0 0 2px var(--oak-light);
-}
-.story-app .album-wall-print-large { inset: 46px 125px auto auto; width: 112px; height: 146px; }
-.story-app .album-wall-print-small { inset: 87px 251px auto auto; width: 82px; height: 104px; }
-.story-app .album-wall-print i {
-  position: absolute;
-  inset: 12%;
-  background: radial-gradient(ellipse at 65% 24%, oklch(86% .08 74) 0 14%, transparent 15%),
-    linear-gradient(160deg, oklch(92% .043 35), var(--paper));
-}
-.story-app .album-wall-print i::before, .story-app .album-wall-print i::after { content: ''; position: absolute; }
-.story-app .album-wall-print i::before {
-  inset: 26% auto 10% 50%;
-  width: 2px;
-  background: oklch(53% .074 136);
-  transform: rotate(-18deg);
-}
-.story-app .album-wall-print i::after {
-  inset: 27% 16% 24%;
-  background: radial-gradient(ellipse 43% 18% at 33% 63%, oklch(59% .073 135) 78%, transparent 83%),
-    radial-gradient(ellipse 43% 17% at 72% 43%, oklch(66% .09 131) 74%, transparent 80%),
-    radial-gradient(ellipse 31% 19% at 35% 22%, oklch(72% .083 128) 75%, transparent 81%);
-  transform: rotate(-18deg);
-}
-.story-app .album-wall-print-small i { transform: scaleX(-1); }
-
-.story-app .album-sofa {
-  --fabric-light: oklch(79% .05 134);
-  --fabric-body: oklch(68% .06 130);
-  --fabric-edge: oklch(52% .055 131);
-  --fabric-texture: repeating-linear-gradient(90deg, transparent 0 3px, oklch(94% .028 118 / .16) 3px 4px, transparent 4px 7px);
-  position: absolute;
-  inset: 0 auto auto 602px;
-  width: 278px;
-  height: var(--album-floor-level);
-  transform-origin: left top;
-  transform: translateZ(326px) rotateY(116deg);
-  transform-style: preserve-3d;
-}
-.story-app .album-sofa-back, .story-app .album-sofa-front, .story-app .album-sofa-seat, .story-app .album-sofa-arm, .story-app .album-sofa-pillow { position: absolute; }
-.story-app .album-sofa-back {
-  inset: 16px 0 auto;
-  height: 121px;
-  transform: translateZ(-15px);
-  border: 2px solid var(--fabric-edge);
-  border-radius: 20px 19px 13px 13px;
-  background: var(--fabric-texture), linear-gradient(90deg, transparent 49%, var(--fabric-edge) 50%, transparent 51%),
-    linear-gradient(var(--fabric-light), var(--fabric-body) 70%, var(--fabric-edge));
-  box-shadow: inset 0 3px oklch(92% .040 118 / .38);
-}
-.story-app .album-sofa-front {
-  inset: 114px 0 auto;
-  height: calc(var(--album-floor-level) - 114px);
-  transform: translateZ(-117px);
-  border-radius: 9px 9px 13px 13px;
-  background: var(--fabric-texture), linear-gradient(var(--fabric-light), var(--fabric-body) 21%, var(--fabric-edge));
-  border-bottom: 9px solid var(--oak-shade);
-}
-.story-app .album-sofa-seat {
-  inset: 114px 1px auto;
-  height: 104px;
-  transform-origin: center top;
-  transform: translateZ(-117px) rotateX(90deg);
-  border-radius: 12px 12px 0 0;
-  background: var(--fabric-texture), linear-gradient(90deg, transparent 49%, var(--fabric-edge) 50%, transparent 51%),
-    linear-gradient(var(--fabric-light), var(--fabric-body) 58%, var(--fabric-edge));
-  box-shadow: inset 0 0 0 2px oklch(90% .039 126 / .44);
-}
-.story-app .album-sofa-arm {
-  top: 76px;
-  width: 104px;
-  height: 137px;
-  transform-origin: left center;
-  transform: translateZ(-13px) rotateY(90deg);
-  border-radius: 13px 15px 4px 4px;
-  background: var(--fabric-texture), linear-gradient(var(--fabric-light), var(--fabric-body) 35%, var(--fabric-edge));
-}
-.story-app .album-sofa-arm-first { left: 2px; }
-.story-app .album-sofa-arm-last { left: calc(100% - 3px); }
-.story-app .album-sofa-pillow {
-  top: 55px;
-  width: 67px;
-  height: 65px;
-  border: 1px solid oklch(53% .078 22 / .48);
-  border-radius: 24% 17% 24% 21%;
-  box-shadow: 0 4px 6px var(--warm-shadow), inset 0 0 0 3px oklch(98% .024 45 / .33);
-  background: var(--fabric-texture), var(--pillow-color);
-}
-.story-app .album-sofa-pillow-rose { left: 25px; transform: translateZ(-29px) rotate(12deg); --pillow-color: oklch(82% .073 13); }
-.story-app .album-sofa-pillow-cream { right: 27px; transform: translateZ(-31px) rotate(-15deg); --pillow-color: oklch(93% .058 72); }
-
-.story-app .album-chair {
-  position: absolute;
-  inset: 0 auto auto 0;
-  width: 125px;
-  height: var(--album-floor-level);
-  transform: translate3d(-50%, 0, 244px);
-  transform-style: preserve-3d;
-}
-.story-app .album-chair-seat {
-  position: absolute;
-  inset: 102px 0 auto;
-  height: 106px;
-  transform-origin: center top;
-  transform: rotateX(90deg);
-  border-radius: 12px;
-  border: 4px solid var(--oak);
-  background: oklch(82% .064 17);
-}
-.story-app .album-chair-apron {
-  position: absolute;
-  inset: 103px 2px auto;
-  height: 11px;
-  transform: translateZ(106px);
-  border-radius: 3px;
-  background: linear-gradient(var(--oak-light), var(--oak-shade));
-}
-.story-app .album-chair-leg {
-  position: absolute;
-  top: 104px;
-  width: 13px;
-  height: calc(var(--album-floor-level) - 104px);
-  transform: translateZ(var(--chair-leg-depth, 15px));
-  background: linear-gradient(90deg, var(--oak-shade), var(--oak-light) 38%, var(--oak));
-}
-.story-app .album-chair-leg:nth-child(odd) { left: 11px; }
-.story-app .album-chair-leg:nth-child(even) { right: 11px; }
-.story-app .album-chair-leg:nth-child(n+3) { --chair-leg-depth: 94px; }
-.story-app .album-chair-back {
-  position: absolute;
-  inset: 15px 9px auto;
-  height: 105px;
-  transform: translateZ(97px);
-  border-inline: 10px solid var(--oak);
-  border-radius: 13px 13px 5px 5px;
-}
-.story-app .album-chair-back::before {
+.story-app .album-entrance-hint span { margin-inline-start: 4px; color: #ffcbac; }
+.story-app .album-page-surface::after {
   content: '';
-  position: absolute;
-  inset: 0 -10px auto;
-  height: 60px;
-  border-radius: 14px 14px 9px 9px;
-  background: repeating-linear-gradient(0deg, transparent 0 5px, oklch(52% .066 54 / .16) 5px 6px),
-    linear-gradient(105deg, var(--oak-shade), var(--oak-light) 54%, var(--oak));
-  box-shadow: inset 0 -3px var(--oak-shade);
-}
-
-.story-app .album-wastebasket {
-  position: absolute;
-  left: 310px;
-  top: calc(var(--album-floor-level) - 64px);
-  width: 64px;
-  height: 64px;
-  transform: translateZ(50px);
-  transform-style: preserve-3d;
-}
-.story-app .album-wastebasket i {
   position: absolute;
   inset: 0;
-  clip-path: polygon(0 0, 100% 0, 84% 100%, 16% 100%);
-  border-radius: 4px 4px 12px 12px;
-  background: repeating-linear-gradient(0deg, transparent 0 2px, oklch(50% .076 50 / .44) 2px 3px),
-    repeating-linear-gradient(90deg, transparent 0 5px, oklch(95% .069 73 / .43) 5px 6px),
-    linear-gradient(91deg, var(--oak-shade), var(--oak-light) 45%, var(--oak));
+  background: linear-gradient(90deg, #e3d1b8, #f4e6cf 8%, #faf0dd 25% 85%, #eee0c9);
+  opacity: var(--album-paper-tint, 0);
 }
-.story-app .album-wastebasket::after {
-  content: '';
+.dark .story-app .album-page-surface::after {
+  background: linear-gradient(90deg,
+    color-mix(in oklab, #e3d1b8, #8e5639 var(--album-paper-warmth, 0%)),
+    color-mix(in oklab, #faf0dd, #b27049 var(--album-paper-warmth, 0%)) 22% 87%,
+    color-mix(in oklab, #eee0c9, #a25f40 var(--album-paper-warmth, 0%)));
+}
+.story-app .album-page-shadow {
   position: absolute;
-  inset: 0 0 auto;
-  height: 47px;
-  transform-origin: center top;
-  transform: translateZ(-23px) rotateX(90deg);
-  border: 5px solid var(--oak-light);
-  border-radius: 50%;
-  background: radial-gradient(ellipse, oklch(37% .072 49), var(--oak-shade));
+  pointer-events: none;
+  box-shadow: 0 5px 17px 2px rgb(26 13 9 / .38);
 }
-
-.story-app .album-desk-notebook, .story-app .album-desk-pencil, .story-app .album-desk-mug { position: absolute; }
-.story-app .album-desk-notebook {
-  inset: 93px auto auto 375px;
-  width: 74px;
-  height: 100px;
-  transform: translateZ(10px) rotate(11deg);
-  border: 1px solid oklch(62% .075 138);
-  border-radius: 2px 5px 5px 2px;
-  background: linear-gradient(var(--cream), var(--cream)) 52% 17% / 56% 17% no-repeat,
-    linear-gradient(90deg, oklch(55% .072 136) 0 7px, transparent 7px),
-    repeating-linear-gradient(0deg, transparent 0 3px, oklch(93% .035 131 / .22) 3px 4px),
-    linear-gradient(152deg, oklch(84% .069 130), oklch(71% .075 136));
-  box-shadow: 0 2px var(--paper), 1px 4px oklch(62% .075 138), 3px 7px 6px var(--warm-shadow);
+/* Shade behind the chapter names. Phones only show ticks, which carry their own outline. */
+@media (min-width: 781px) {
+  .story-app .album-entrance::after {
+    content: '';
+    position: absolute;
+    inset: 0 0 0 auto;
+    z-index: 2;
+    pointer-events: none;
+    width: 158px;
+    background: linear-gradient(90deg, transparent, #2413109e 42%);
+  }
 }
-.story-app .album-desk-pencil {
-  inset: 207px auto auto 381px;
-  width: 85px;
-  height: 6px;
-  transform: translateZ(7px) rotate(-12deg);
-  clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 50%, calc(100% - 12px) 100%, 0 100%);
-  background: linear-gradient(90deg, oklch(84% .095 12) 0 8px, var(--paper) 8px 12px, transparent 12px calc(100% - 12px), var(--oak-light) calc(100% - 12px) calc(100% - 3px), var(--ink) calc(100% - 3px)),
-    linear-gradient(oklch(91% .107 83), oklch(72% .098 62));
+@media (min-width: 1140px) {
+  .story-app .album-entrance::after {
+    width: 215px;
+    background: linear-gradient(90deg, transparent, #2413109e 55%);
+  }
 }
-.story-app .album-desk-mug {
-  inset: 20px auto auto 385px;
-  width: 59px;
-  height: 59px;
-  transform: translateZ(8px);
-  transform-style: preserve-3d;
+.story-app .story-index-list a[data-night-ink]::after {
+  background: #ffe0c9;
+  box-shadow: 0 0 0 1px #30221f;
 }
-.story-app .album-desk-mug::before, .story-app .album-desk-mug::after {
-  content: '';
-  position: absolute;
-  border-radius: 50%;
+.story-app .story-index-list a[data-night-ink]:is([aria-current], :hover, :focus-visible) {
+  color: #fff3e8;
+  text-shadow: 0 1px 4px #291916, 0 0 2px #291916;
 }
-.story-app .album-desk-mug::before {
-  inset: 0;
-  transform: translateZ(1px);
-  border: 3px solid oklch(84% .042 127);
-  background: radial-gradient(circle, oklch(79% .057 133) 0 46%, oklch(91% .039 128) 47% 68%, oklch(86% .041 128));
-  box-shadow: 2px 4px 6px var(--warm-shadow);
+@media (min-width: 1140px) {
+  .story-app .story-index-list a[data-night-ink] {
+    color: #fff3e8;
+    text-shadow: 0 1px 4px #291916, 0 0 2px #291916;
+  }
 }
-.story-app .album-desk-mug::after {
-  inset: 11px;
-  transform: translateZ(32px);
-  border: 3px solid oklch(93% .035 126);
-  background: radial-gradient(circle at 42% 51%, oklch(90% .062 70) 0 15%, transparent 20%),
-    radial-gradient(circle, oklch(76% .094 62), oklch(51% .102 50));
+.story-app .story-scrollbar-track[data-night-ink] {
+  --night-rail-day: color-mix(in oklch, var(--line) 65%, var(--paper));
+  --night-rail-ink: #30221f;
+  --night-progress-day: var(--ribbon);
+  --night-progress-ink: #d2ac97;
+  background: var(--night-rail-fill);
 }
-.story-app .album-desk-mug i {
-  position: absolute;
-  inset: 29px 11px auto;
-  height: 31px;
-  transform-origin: center top;
-  transform: translateZ(32px) rotateX(-90deg);
-  border-radius: 1px 1px 10px 10px;
-  background: linear-gradient(94deg, oklch(70% .058 136), oklch(90% .039 126) 42%, oklch(76% .057 135));
+.story-app .story-scrollbar-track[data-night-ink]::after {
+  background: var(--night-progress-fill);
+  transform: none;
+  clip-path: inset(0 0 calc(100% * (1 - var(--scroll-progress, 0))) 0);
 }
-.story-app .album-desk-mug i::after {
-  content: '';
-  position: absolute;
-  inset: 6px -12px auto auto;
-  width: 16px;
-  height: 17px;
-  border: 4px solid oklch(84% .048 131);
-  border-radius: 4px 9px 9px 4px;
+.story-app .story-scrollbar .story-scrollbar-thumb[data-night-ink] {
+  background: #fff3e8;
+  box-shadow: 0 0 0 1px #30221f;
+}
+.story-app .story-scrollbar:focus-visible .story-scrollbar-thumb[data-night-ink] { outline-color: #fff3e8; }
+.dark .story-app .story-index-list a[data-night-paper="lit"]::after { background: #080403; }
+.dark .story-app .story-index-list a[data-night-paper="lit"]:is([aria-current], :hover, :focus-visible) { color: #080403; }
+.dark .story-app .story-scrollbar .story-scrollbar-thumb[data-night-paper="lit"] { background: #080403; box-shadow: 0 0 0 1px #fff3e8; }
+.dark .story-app .story-index-list a[data-night-paper="shaded"]::after { background: #fffbf3; box-shadow: 0 0 0 1px #261511; }
+.dark .story-app .story-index-list a[data-night-paper="shaded"]:is([aria-current], :hover, :focus-visible) {
+  color: #fffbf3;
+  text-shadow: 0 0 2px #261511, 0 1px 3px #261511;
+}
+@media (min-width: 1140px) {
+  .dark .story-app .story-index-list a[data-night-paper="lit"] { color: #080403; }
+  .dark .story-app .story-index-list a[data-night-paper="shaded"] {
+    color: #fffbf3;
+    text-shadow: 0 0 2px #261511, 0 1px 3px #261511;
+  }
 }
 
 .story-app .profile-image-button { width: 100%; padding: 0; border: 0; background: transparent; text-align: inherit; }

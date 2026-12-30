@@ -40,7 +40,7 @@ export function mountStoryMotion(root) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const horizontalDistance = () =>
     Math.max(0, track.offsetWidth - viewport.clientWidth);
-  let lenis, bookTrigger, bookTravel, openingScene, letterScene, clockScene, pageCurl;
+  let lenis, bookTrigger, bookTravel, openingScene, letterScene, clockScene, pageCurl, album;
   let desktopTimeline = false;
   let activeIndex = 0;
   let hasHorizontalTravel = false;
@@ -244,8 +244,6 @@ export function mountStoryMotion(root) {
         ? undefined
         : setupProfileReveals(root, gsap);
       clockScene = setupClockScene(root, gsap, ScrollTrigger, stagePaint);
-      let album;
-
       if (conditions.tall) {
         book.classList.add("cinematic");
         book.classList.toggle("desktop-story", desktopTimeline);
@@ -356,6 +354,7 @@ export function mountStoryMotion(root) {
         lenis = undefined;
         bookTrigger = undefined;
         album?.cleanup();
+        album = undefined;
         pageCurl?.destroy();
         pageCurl = undefined;
         track.style.removeProperty("transform");
@@ -408,7 +407,7 @@ export function mountStoryMotion(root) {
       }
     },
     capturePosition: index.capturePosition,
-    updateLanguage(position, keepWelcome = false) {
+    updateLanguage(position, keepWelcome = false, changedLocale = false) {
       syncHint();
       drift.sync();
       ScrollTrigger.refresh();
@@ -416,6 +415,7 @@ export function mountStoryMotion(root) {
       index.restorePosition(position);
       // Bring scrubbed scenes to the restored scroll position in this frame.
       settleScrubbedScenes();
+      if (changedLocale) album?.restartWorker();
       if (keepWelcome) openingScene?.retainRestingTitle();
       drawRibbon();
     },

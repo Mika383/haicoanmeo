@@ -1,0 +1,386 @@
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("/story/clock/BeVietnamPro-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Be Vietnam Pro";
+  src: url("/story/clock/BeVietnamPro-Medium.ttf") format("truetype");
+  font-weight: 500;
+  font-display: swap;
+}
+
+:root {
+  color-scheme: light;
+  font-family: "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+html, body { margin: 0; }
+*, *::before, *::after { box-sizing: border-box; }
+html { scrollbar-width: none; }
+html::-webkit-scrollbar { display: none; }
+html.lenis, html.lenis body { height: auto; }
+.lenis.lenis-stopped:not(.lenis-autoToggle) { overflow: clip; }
+
+.clock-preview {
+  --sky-top: #ddacc2;
+  --sky-middle: #f3b8b4;
+  --sky-horizon: #ffd4ad;
+  --ink: #352025;
+  --accent: #6c2543;
+  --line: #7e40594c;
+  --cream: #f4e7d0;
+  --paper: url("/story/clock/paper-light.webp");
+  --paper-shadow: url("/story/clock/paper-shadow-light.webp");
+  --sky-strip: url("/story/clock/sky-light.webp");
+  --motif: url("/story/clock/motif-light.webp");
+  --poster-wide: url("/story/clock/poster-light-wide.webp");
+  --poster-tall: url("/story/clock/poster-light-portrait.webp");
+  --entry-wide: url("/story/clock/entry-light-wide.webp");
+  --entry-tall: url("/story/clock/entry-light-portrait.webp");
+  --letter-air: url("/story/clock/letter-air-1440x900-light.webp");
+  --end-sky: var(--sky-strip) 50% 50% / 100% 100% no-repeat var(--sky-horizon);
+  --display: "Literata", Georgia, serif;
+  min-height: 100svh;
+  color: var(--ink);
+  background: var(--sky-horizon);
+}
+
+.clock-preview[data-theme="dark"] {
+  color-scheme: dark;
+  --sky-top: #1d294d;
+  --sky-middle: #393852;
+  --sky-horizon: #714953;
+  --ink: #fff4e3;
+  --accent: #ffd0d6;
+  --line: #ffd9de64;
+  --cream: #d6bda1;
+  --paper: url("/story/clock/paper-dark.webp");
+  --paper-shadow: url("/story/clock/paper-shadow-dark.webp");
+  --sky-strip: url("/story/clock/sky-dark.webp");
+  --motif: url("/story/clock/motif-dark.webp");
+  --poster-wide: url("/story/clock/poster-dark-wide.webp");
+  --poster-tall: url("/story/clock/poster-dark-portrait.webp");
+  --entry-wide: url("/story/clock/entry-dark-wide.webp");
+  --entry-tall: url("/story/clock/entry-dark-portrait.webp");
+  --letter-air: url("/story/clock/letter-air-1440x900-dark.webp");
+}
+
+.clock-view { position: relative; isolation: isolate; }
+:is(.clock-live, .clock-eligible) .clock-track { height: calc(100svh + max(1000px, 160svh)); }
+:is(.clock-live, .clock-eligible) .clock-view {
+  position: sticky;
+  top: 0;
+  height: 100svh;
+  overflow: clip;
+  background: var(--end-sky);
+}
+
+.clock-render {
+  position: relative;
+  min-height: max(335px, 55svh);
+  background: var(--poster-wide) center / cover no-repeat #4f3228;
+}
+.clock-render canvas { display: none; }
+:is(.clock-live, .clock-eligible) .clock-render {
+  position: absolute;
+  inset: 0;
+  background-color: transparent;
+  background-image: var(--entry-wide);
+  z-index: 4;
+}
+.clock-live [data-clock-painted] { background: none; }
+.clock-live [data-clock-painted] canvas { display: block; width: 100%; height: 100%; }
+.clock-live .clock-render::after, .clock-eligible .clock-render::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: var(--letter-air-cover, 1);
+  background: var(--letter-air) 50% 50% / 100% 100% no-repeat;
+  will-change: opacity;
+}
+.clock-live [data-clock-cleared] { opacity: 0; pointer-events: none; }
+
+.clock-atmosphere, .clock-motif {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.clock-atmosphere { overflow: clip; opacity: .12; will-change: opacity; }
+.clock-atmosphere::before {
+  content: "";
+  position: absolute;
+  inset: 29% -10% 4%;
+  background: url("./dusk-cloud.webp") center / 100% 100% no-repeat;
+  animation: clock-air 39s ease-in-out infinite alternate;
+  animation-play-state: paused;
+  will-change: transform;
+}
+.clock-atmosphere::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: .10;
+  background: url("./dusk-grain.webp");
+}
+.clock-motif {
+  opacity: 1;
+  background: var(--motif) 30px -36px / clamp(390px, 40vw, 530px) auto repeat;
+  will-change: opacity;
+}
+.clock-preview:not([data-background-paused]) [data-clock-air]::before { animation-play-state: running; }
+@keyframes clock-air { from { transform: translateX(-4%); } to { transform: translateX(4%); } }
+
+.clock-counter {
+  position: relative;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: center;
+  padding: 38px 18px;
+  min-height: min(100svh, 720px);
+  background: var(--end-sky);
+}
+:is(.clock-live, .clock-eligible) .clock-counter {
+  position: absolute;
+  inset: 0;
+  min-height: 0;
+  background: transparent;
+  pointer-events: none;
+  padding: 54px 18px 18px;
+}
+.clock-eligible:not(:has(.clock-live)) .clock-counter { visibility: hidden; }
+.clock-live .clock-counter:not([inert]) { pointer-events: auto; }
+.clock-counter .counter-inner {
+  width: min(100%, 850px);
+  margin-inline: auto;
+  text-align: center;
+  translate: calc(var(--index-gutter, 0px) / -2) 0;
+}
+.clock-counter h2 {
+  margin: 0;
+  font: 500 clamp(2.7rem, 5.4vw, 5.6rem)/1.04 var(--display);
+  letter-spacing: -.062em;
+}
+.clock-counter h2 em { color: var(--accent); font-weight: 500; }
+
+.clock-counter .polaroids {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: start;
+  gap: clamp(10px, 1.1vw, 16px);
+  width: min(100%, 650px);
+  margin: clamp(33px, 6.4vh, 64px) auto clamp(24px, 4.1vh, 39px);
+}
+.clock-counter .polaroids::before {
+  content: "";
+  position: absolute;
+  left: -3%;
+  right: -3%;
+  top: -18px;
+  height: 23px;
+  border-bottom: 1px solid #604033a6;
+  border-radius: 0 0 49% 48%;
+  box-shadow: 0 1px 0 #fff1df65;
+  opacity: max(.004, var(--cord-cover, 1));
+  will-change: opacity;
+}
+[data-theme="dark"] .clock-counter .polaroids::before {
+  border-color: #e0ad846f;
+  box-shadow: 0 1px 0 #140e26a6;
+}
+.clock-counter .polaroid {
+  --tilt: -7deg;
+  position: relative;
+  min-width: 0;
+  padding: clamp(5px, .85vw, 11px) clamp(5px, .85vw, 11px) 1.05em;
+  margin: 0;
+  transform-origin: 50% 0;
+  transform: translateY(var(--print-rise, 0px)) rotate(calc(var(--tilt) + var(--adjust-tilt, 0deg) + var(--print-swing, 0deg))) skewX(-.65deg);
+  color: #3f2823;
+  border: 1px solid transparent;
+  will-change: opacity;
+}
+.clock-counter .polaroid-2 { --tilt: 2.2deg; margin-top: 6px; z-index: 1; }
+.clock-counter .polaroid-3 { --tilt: 7deg; }
+.clock-counter .clock-peg {
+  position: absolute;
+  z-index: 1;
+  top: -14px;
+  left: 50%;
+  width: 11px;
+  height: 31px;
+  transform: translateX(-50%) rotate(calc(var(--tilt) * -.46));
+  border-radius: 1.5px 2px 1px 1px;
+  background: url("/story/clock/peg.webp") 0 0 / 100% 100% no-repeat #c08c57;
+  border-top: 1px solid #edc894;
+  border-bottom: 2px solid #784b30;
+}
+.clock-counter .polaroid::after {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -1px;
+  background: var(--paper) 0 0 / 100% 100% no-repeat var(--cream);
+  border: 1px solid #67462a27;
+  border-top-color: #fff0ddbf;
+  border-left-color: #f9e5cabc;
+  border-radius: 1px 1px 4px 1px / 1px 1px 10px 1px;
+  pointer-events: none;
+}
+.clock-counter .polaroid::before {
+  content: "";
+  position: absolute;
+  z-index: -2;
+  inset: -20% -31% -28% -25%;
+  background: var(--paper-shadow) 0 0 / 100% 100% no-repeat;
+  pointer-events: none;
+}
+.clock-counter .polaroid-image {
+  aspect-ratio: 1.12;
+  overflow: hidden;
+  background: #ac8c73;
+  outline: 1px solid #57352378;
+}
+.clock-counter .polaroid img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: var(--pan-x, 50%) var(--pan-y, 50%);
+  transform: scale(var(--zoom, 1));
+  transform-origin: var(--pan-x, 50%) var(--pan-y, 50%);
+}
+.clock-counter .photo-placeholder {
+  display: grid;
+  height: 100%;
+  place-items: center;
+  background: var(--paper) 0 0 / 100% 100% no-repeat #c3a487;
+  color: #403126;
+}
+.clock-counter .photo-placeholder svg { width: min(32%, 34px); height: auto; }
+.clock-counter .polaroid figcaption {
+  padding-top: .5em;
+  overflow-wrap: anywhere;
+  min-height: 1.9em;
+  font: 400 clamp(.66rem, 1.1vw, .80rem)/1.45 "Be Vietnam Pro", system-ui, sans-serif;
+}
+
+.clock-counter .counter-values {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  width: min(100%, 630px);
+  margin: 0 auto 14px;
+}
+.clock-counter .counter-values div { min-width: 0; display: flex; flex-direction: column-reverse; }
+.clock-counter .counter-values div + div { border-inline-start: 1px solid var(--line); }
+.clock-counter .counter-values dd {
+  margin: 0;
+  color: var(--accent);
+  white-space: nowrap;
+  font: 500 clamp(2.45rem, 5.8vw, 5.2rem)/1.05 var(--display);
+  font-variant-numeric: lining-nums tabular-nums;
+  letter-spacing: -.042em;
+}
+.clock-counter .counter-values [data-long-value] dd { font-size: clamp(1.65rem, 4vw, 3.5rem); }
+.clock-counter :is(.counter-values dt, .date-note) { color: var(--ink); font-size: .84rem; line-height: 1.4; }
+.clock-counter .counter-values dt { padding-top: 5px; }
+.clock-counter .date-note { margin: 0; }
+.clock-counter .counter-controls { margin-top: 11px; }
+.clock-preview button {
+  font: 500 .75rem/1.2 "Be Vietnam Pro", system-ui, sans-serif;
+  cursor: pointer;
+  border-radius: 24px;
+  border: 1px solid #fbe1c67d;
+}
+.clock-preview button:focus-visible { outline: 2px solid currentColor; outline-offset: 3px; }
+.clock-counter .counter-controls button {
+  min-height: 44px;
+  padding: 0 16px;
+  background: #fff0dc;
+  color: #532838;
+  border-color: #6b304353;
+}
+[data-theme="dark"] .clock-counter .counter-controls button {
+  background: #302639;
+  color: #ffeada;
+  border-color: #ffdbce75;
+}
+.clock-theme {
+  position: fixed;
+  z-index: 7;
+  top: max(14px, env(safe-area-inset-top));
+  right: max(16px, env(safe-area-inset-right));
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  color: #fff1dc;
+  background: #34252bd6;
+}
+.clock-theme svg { width: 16px; height: 16px; }
+.clock-theme [data-theme-icon="dark"], [data-theme="dark"] .clock-theme [data-theme-icon="light"] { display: none; }
+[data-theme="dark"] .clock-theme [data-theme-icon="dark"] { display: block; }
+
+.clock-hint {
+  display: none;
+  position: absolute;
+  z-index: 5;
+  bottom: max(24px, calc(16px + env(safe-area-inset-bottom)));
+  left: 50%;
+  transform: translateX(-50%);
+  margin: 0;
+  padding: 8px 15px;
+  background: #2d201c;
+  border: 1px solid #f2cda648;
+  border-radius: 24px;
+  color: #fff0dc;
+  font-size: .79rem;
+  white-space: nowrap;
+}
+.clock-live .clock-hint { display: block; }
+.clock-hint span { margin-left: 6px; color: #f8bd91; }
+.clock-preview [data-clock-hide] { visibility: hidden; }
+
+@media (max-aspect-ratio: 4/5) {
+  .clock-preview { --letter-air: url("/story/clock/letter-air-390x844-light.webp"); }
+  .clock-preview[data-theme="dark"] { --letter-air: url("/story/clock/letter-air-390x844-dark.webp"); }
+  .clock-render { background-image: var(--poster-tall); }
+  :is(.clock-live, .clock-eligible) .clock-render { background-image: var(--entry-tall); }
+  .clock-live [data-clock-painted] { background-image: none; }
+  .clock-counter { padding-inline: clamp(15px, 5.3vw, 24px); }
+  :is(.clock-live, .clock-eligible) .clock-counter { padding: 68px clamp(15px, 5.3vw, 24px) 18px; }
+  .clock-counter h2 {
+    font-size: clamp(2rem, 9.2vw, 3.4rem);
+    text-wrap: balance;
+  }
+  .clock-counter .polaroids {
+    gap: 10px;
+    margin-top: clamp(30px, 5.4vh, 45px);
+    margin-bottom: clamp(23px, 3.7vh, 31px);
+  }
+  .clock-counter .polaroid { --tilt: -5deg; }
+  .clock-counter .polaroid-2 { --tilt: 1.5deg; margin-top: 4px; }
+  .clock-counter .polaroid-3 { --tilt: 5deg; }
+  .clock-counter .clock-peg { width: 8px; height: 23px; top: -11px; }
+  .clock-counter .polaroids::before { height: 16px; top: -12px; }
+  .clock-counter .counter-values dd { font-size: clamp(2.25rem, 10vw, 3.25rem); }
+  .clock-counter .counter-values [data-long-value] dd { font-size: clamp(1.65rem, 7.3vw, 2.6rem); }
+}
+
+@media (max-width: 375px) and (max-aspect-ratio: 4/5) {
+  .clock-preview { --letter-air: url("/story/clock/letter-air-360x640-light.webp"); }
+  .clock-preview[data-theme="dark"] { --letter-air: url("/story/clock/letter-air-360x640-dark.webp"); }
+}
+
+@media (min-width: 1140px) {
+  .clock-preview { --index-gutter: 100px; }
+}
+
+@media (prefers-reduced-motion), (max-height: 589px) {
+  .clock-atmosphere::before { animation: none; }
+}

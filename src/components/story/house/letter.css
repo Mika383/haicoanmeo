@@ -1,0 +1,315 @@
+@font-face{
+  font-family: "Be Vietnam Pro";
+  src: url("/story/house/letter/BeVietnamPro-Regular.ttf") format("truetype");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face{
+  font-family: "Be Vietnam Pro";
+  src: url("/story/house/letter/BeVietnamPro-SemiBold.ttf") format("truetype");
+  font-weight: 600 700;
+  font-display: swap;
+}
+.story-app #about-us{
+  color-scheme: light;
+  --paper: #f2e6cf;
+  --paper-art: url("/story/house/letter/paper-day.webp");
+  --ink: #382820;
+  --rose: #80374a;
+  --window-density: .31;
+  --stage-height: 100svh;
+  --serif: Literata, Cambria, Georgia, serif;
+  --sans: "Be Vietnam Pro", system-ui, sans-serif;
+  background: #382420;
+  font: 16px/1.6 var(--sans);
+}
+.story-app[data-letter-theme="dark"] #about-us{
+  color-scheme: dark;
+  --paper: #cbb28d;
+  --paper-art: url("/story/house/letter/paper-lamp.webp");
+  --ink: #211510;
+  --rose: #301814;
+  --window-density: .25;
+  background: #191b29;
+}
+.story-app #about-us *,
+.story-app #about-us *::before,
+.story-app #about-us *::after{ box-sizing: border-box; }
+.story-app #about-us body,
+.story-app #about-us h1,
+.story-app #about-us h2,
+.story-app #about-us p,
+.story-app #about-us figure{ margin: 0; }
+.story-app #about-us button{ font: inherit; }
+.story-app #about-us [hidden]{ display: none !important; }
+.story-app #about-us .letter-stage{ position: relative; isolation: isolate; }
+.story-app #about-us .letter-desk{ position: relative; height: var(--stage-height); background: #462c23; overflow: hidden; }
+.story-app #about-us .letter-stage[data-letter-painted] .letter-desk::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  background: linear-gradient(155deg, transparent 25%, #f4bb7a22 29%, #ffd69b2b 48%, #f9cd8922 64%, transparent 70%);
+}
+.story-app[data-letter-theme="dark"] #about-us .letter-stage[data-letter-painted] .letter-desk::after{
+  background: linear-gradient(155deg, transparent 12%, #a2baff22 24%, #9aaef81f 32%, transparent 44%);
+}
+.story-app #about-us .letter-poster{
+  background: #452c24 url("/story/house/letter/poster-light-wide.webp") center / cover no-repeat;
+}
+.story-app[data-letter-theme="dark"] #about-us .letter-poster{ background-image: url("/story/house/letter/poster-dark-wide.webp"); }
+@media (max-aspect-ratio: 4/5){.story-app #about-us .letter-poster{ background-image: url("/story/house/letter/poster-light-portrait.webp"); }
+.story-app[data-letter-theme="dark"] #about-us .letter-poster{ background-image: url("/story/house/letter/poster-dark-portrait.webp"); }
+
+}
+.story-app #about-us .letter-hint{
+  position: absolute;
+  bottom: max(28px, env(safe-area-inset-bottom));
+  left: 50%;
+  translate: -50% 0;
+  color: #fff4e3;
+  font-size: .72rem;
+  letter-spacing: .19em;
+  white-space: nowrap;
+  text-shadow: 0 1px 8px #21100a, 0 1px 4px #21100a;
+  z-index: 4;
+}
+.story-app #about-us .letter-hint span{ display: block; text-align: center; font-size: 1rem; opacity: .82; }
+.story-app #about-us .letter-window{
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 3;
+}
+.story-app #about-us .letter-window > div{
+  position: absolute;
+  inset: -8px;
+  background-position: center;
+  background-size: cover;
+  opacity: var(--shadow-density, var(--window-density));
+  will-change: transform;
+}
+.story-app #about-us .window-pattern{ background-image: url("/story/house/letter/window.webp"); }
+.story-app #about-us .letter-foliage{
+  background-image: url("/story/house/letter/leaves.webp");
+  transform-origin: 24% 18%;
+}
+.story-app[data-letter-theme="dark"] #about-us .letter-window > div{ filter: brightness(.36) saturate(.7); }
+.story-app:not([data-house-motion]) #about-us .letter-window{ height: var(--stage-height); }
+.story-app #about-us .letter-face{
+  position: relative;
+  min-height: var(--stage-height);
+  color: var(--ink);
+  background: var(--paper) var(--paper-art) center / 100% 100% no-repeat;
+  overflow-wrap: anywhere;
+  isolation: isolate;
+}
+.story-app #about-us .letter-cover,
+.story-app #about-us .letter-title-panel{ display: grid; place-items: center; text-align: center; padding: 42px 20px; }
+.story-app #about-us .letter-cover{ display: none; }
+.story-app #about-us .letter-names{
+  display: flex;
+  align-items: baseline;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: .19em .40em;
+  max-width: min(92%, 850px);
+  font: 500 italic clamp(2.1rem, 4.4vw, 4.25rem)/1.22 var(--serif);
+  color: var(--rose);
+  opacity: var(--letter-ink, 1);
+  scale: 1 var(--letter-type-stretch, 1);
+}
+.story-app #about-us .letter-names i{ font-size: .65em; opacity: .85; }
+.story-app #about-us .letter-title-panel h1{
+  font: 500 clamp(3rem, 7.7vw, 7rem)/1.03 var(--serif);
+  letter-spacing: -.065em;
+  text-wrap: balance;
+}
+.story-app #about-us .letter-title-panel h1 span,
+.story-app #about-us .letter-title-panel h1 em{ display: block; }
+.story-app #about-us .letter-title-panel h1 em{ color: var(--rose); font-weight: 500; }
+.story-app #about-us .letter-title-panel h1::before{
+  content: "";
+  display: block;
+  width: 54px;
+  height: 1px;
+  margin: 0 auto clamp(20px, 4vh, 38px);
+  background: var(--rose);
+  opacity: .38;
+}
+.story-app #about-us .profile-sheet{ min-height: inherit; display: grid; align-content: center; padding: 62px 0; }
+.story-app #about-us .profile-inner{
+  width: min(78%, 1040px);
+  margin-inline: auto;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(45px, 8.8vw, 143px);
+}
+.story-app #about-us .profile-copy{ min-width: 0; position: relative; }
+.story-app #about-us .profile-copy .eyebrow{
+  font-size: .72rem;
+  font-weight: 650;
+  color: var(--rose);
+  text-transform: uppercase;
+  letter-spacing: .17em;
+  margin-bottom: 13px;
+}
+.story-app #about-us .profile-copy h2{
+  font: 500 clamp(3.8rem, 8vw, 7.4rem)/1.02 var(--serif);
+  letter-spacing: -.07em;
+  text-wrap: pretty;
+  margin: 0 0 .24em -.045em;
+}
+.story-app #about-us .profile-copy h2[data-name-length="medium"]{ font-size: clamp(2.4rem, 5.4vw, 5rem); }
+.story-app #about-us .profile-copy h2[data-name-length="long"]{ font-size: clamp(2.15rem, 4.3vw, 4.25rem); }
+.story-app #about-us .profile-copy h2 span{ color: var(--rose); }
+.story-app #about-us .profile-copy p:not(.eyebrow){ font-size: clamp(.91rem, 1.22vw, 1.10rem); line-height: 1.72; max-width: 41ch; }
+.story-app #about-us [data-profile-typing]{ position: relative; }
+.story-app #about-us [data-typing-visual]{ position: absolute; inset: 0; user-select: none; pointer-events: none; }
+.story-app #about-us [data-typing-visual] span[data-untyped]{ visibility: hidden; }
+.story-app #about-us [data-typing-source][data-typing-hidden]{ color: transparent; }
+.story-app #about-us .portrait{ width: min(100%, clamp(180px, 36vh, 355px)); justify-self: end; }
+.story-app #about-us .profile-hai .portrait{ justify-self: start; }
+.story-app #about-us .profile-image-button{
+  --tilt: -5deg;
+  display: block;
+  width: 100%;
+  position: relative;
+  isolation: isolate;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  transform: rotate(var(--tilt));
+  cursor: pointer;
+}
+.story-app #about-us .portrait-hai .profile-image-button{ --tilt: 4deg; }
+.story-app #about-us .profile-image-button::before{
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: 8% 2% .6% 2%;
+  border-radius: 1% 1% 5% 1%;
+  box-shadow: 3px 8px 16px #422a2264, 0 3px 5px #422a2250;
+}
+.story-app #about-us .profile-image-button::after{
+  content: "";
+  position: absolute;
+  top: -3.8%;
+  left: 32%;
+  width: 36%;
+  height: 9.7%;
+  transform: rotate(7deg);
+  background: linear-gradient(174deg, #ddc7a8e3, #ceb68fda 75%, #ab9678eb);
+  clip-path: polygon(1% 0, 99% 3%, 97% 14%, 100% 26%, 97% 41%, 99% 55%, 96% 75%, 99% 90%, 97% 100%, 0 98%, 2% 85%, 0 72%, 2% 57%, 1% 41%, 4% 28%, 1% 17%);
+}
+.story-app #about-us .portrait-hai .profile-image-button::after{ transform: rotate(-8deg); left: 35%; }
+.story-app #about-us .profile-portrait-media{
+  display: grid;
+  position: relative;
+  aspect-ratio: .79;
+  padding: 3.6% 3.6% 7%;
+  background: linear-gradient(151deg, #f6eee1 2%, #e6d9c5 78%, #c6ac94 98%, #f4e1c7);
+  border-radius: 1px 2px 6% 1px / 1px 1px 2.2% 2px;
+  box-shadow: 1px 2px 2px #4c301652, inset 0 0 2px #fff8eb;
+  overflow: hidden;
+}
+.story-app #about-us .profile-portrait-media img,
+.story-app #about-us .photo-placeholder{ display: block; width: 100%; height: 100%; aspect-ratio: .79; object-fit: cover; object-position: center; }
+.story-app #about-us .photo-placeholder{
+  display: grid;
+  place-items: center;
+  color: #634b41;
+  background: radial-gradient(ellipse at 35% 25%, #e5d8c6, #bca68f);
+}
+.story-app[data-letter-theme="dark"] #about-us .profile-portrait-media::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: #231e2690;
+  opacity: .38;
+  pointer-events: none;
+}
+.story-app #about-us .profile-image-button:focus-visible{ outline: 2px solid var(--rose); outline-offset: 8px; }
+.story-app #about-us.is-letter-animated .letter-stage{ height: var(--stage-height); overflow: clip; }
+.story-app #about-us.is-letter-animated .letter-desk{ position: absolute; inset: 0; }
+.story-app #about-us.is-letter-animated .letter-pages{ position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
+.story-app #about-us .letter-fold-shadow{
+  position: absolute;
+  inset: 0 0 auto;
+  height: 26%;
+  background: url("/story/house/letter/fold-shadow.webp") center / 100% 100%;
+  opacity: .004;
+  will-change: opacity, transform;
+  pointer-events: none;
+}
+.story-app #about-us.is-letter-animated .letter-pages::after{
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(147deg, #dba271, transparent 74%);
+  opacity: max(.004, var(--letter-evening, 0));
+  will-change: opacity;
+}
+.story-app #about-us.is-letter-animated .letter-paper-run{
+  width: 100%; height: 100%; position: absolute; inset: 0;
+  transform-origin: 0 0;
+}
+.story-app #about-us.is-letter-animated .letter-joint,
+.story-app #about-us.is-letter-animated .letter-cover-clip,
+.story-app #about-us.is-letter-animated .letter-cover{ position: absolute; inset: 0; }
+.story-app #about-us.is-letter-animated .letter-cover{ display: grid; }
+.story-app #about-us.is-letter-animated .letter-cover-clip{ opacity: 0; }
+.story-app #about-us.is-letter-animated .letter-joint{
+  perspective: 1300px;
+  perspective-origin: center top;
+  opacity: 0;
+  will-change: opacity, transform;
+}
+.story-app #about-us.is-letter-animated .letter-face{
+  height: 100%;
+  transform-origin: center top;
+  will-change: transform;
+}
+.story-app #about-us.is-letter-animated .letter-cover{ transform-origin: 0 0; }
+.story-app #about-us.is-letter-animated .letter-face::before{
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  opacity: max(.004, var(--fold-shade, 0));
+  will-change: opacity;
+  background: linear-gradient(180deg, #2d1a21c9, #52332919 27%, #613e2b37 71%, #e6c7a169);
+}
+.story-app #about-us.is-letter-animated .letter-cover::before{ background: linear-gradient(154deg, #6944497a, #b08a641f 75%); }
+.story-app #about-us.is-letter-animated .profile:not([inert]) .profile-image-button{ pointer-events: auto; }
+@media (max-width: 700px){.story-app #about-us .letter-title-panel h1{ font-size: clamp(2.95rem, 12vw, 4.6rem); }
+.story-app #about-us .letter-names{ font-size: clamp(1.7rem, 8vw, 2.8rem); }
+.story-app #about-us .profile-sheet{ padding: 58px 0; }
+.story-app #about-us .profile-inner{ width: calc(100% - 70px); gap: clamp(21px, 4svh, 35px); grid-template-columns: minmax(0, 1fr); }
+.story-app #about-us .profile-copy{ grid-row: 1; }
+.story-app #about-us .profile-copy h2{ font-size: clamp(3.4rem, 15vw, 5.1rem); }
+.story-app #about-us .profile-copy h2[data-name-length="medium"]{ font-size: clamp(2.38rem, 10vw, 3.2rem); }
+.story-app #about-us .profile-copy h2[data-name-length="long"]{ font-size: clamp(2rem, 8.3vw, 2.75rem); }
+.story-app #about-us .profile-copy .eyebrow{ margin-bottom: 9px; }
+.story-app #about-us .portrait,
+.story-app #about-us .profile-hai .portrait{ width: min(76%, 235px, 29svh); justify-self: center; }
+.story-app #about-us .letter-window > div{ opacity: calc(.92 * var(--shadow-density, var(--window-density))); }
+
+}
+@media (max-height: 700px) and (max-width: 700px){.story-app #about-us .profile-sheet{ padding: 37px 0; }
+.story-app #about-us .profile-inner{ width: calc(100% - 55px); gap: 23px; }
+.story-app #about-us .portrait,
+.story-app #about-us .profile-hai .portrait{ width: min(68%, 184px, 26svh); }
+
+}
+@media (max-height: 589px){.story-app #about-us .profile-sheet{ padding: 52px 0; }
+.story-app #about-us .letter-desk{ min-height: 280px; }
+
+}
+

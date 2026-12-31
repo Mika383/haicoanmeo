@@ -1,4 +1,6 @@
+import { pooledTexture } from "../house/texture-pool";
 import { CanvasTexture, SRGBColorSpace } from "three";
+import { windowMoon, windowStars } from "./dusk-path";
 
 export function randomSequence(seed: number) {
   return () => {
@@ -7,7 +9,7 @@ export function randomSequence(seed: number) {
   };
 }
 
-function paint(width: number, height: number, draw: (ctx: OffscreenCanvasRenderingContext2D) => void) {
+export function paint(width: number, height: number, draw: (ctx: OffscreenCanvasRenderingContext2D) => void) {
   const canvas = new OffscreenCanvas(width, height);
   // The textures are read back by stipple and stampTexture. Keep that work off the WebGL GPU queue.
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
@@ -39,7 +41,7 @@ function stipple(ctx: OffscreenCanvasRenderingContext2D, seed: number, strength:
   ctx.putImageData(dots, 0, 0);
 }
 
-export function woodTexture(floor: boolean) {
+function makewoodTexture(floor: boolean) {
   return paint(768, 512, (ctx) => {
     const rng = randomSequence(floor ? 31 : 129);
     const rows = floor ? 14 : 5;
@@ -94,7 +96,7 @@ export function woodTexture(floor: boolean) {
   });
 }
 
-export function fiberTexture(kind: "linen" | "paper" | "plaster" | "edges") {
+function makefiberTexture(kind: "linen" | "paper" | "plaster" | "edges") {
   return paint(192, 192, (ctx) => {
     ctx.fillStyle = kind === "edges" ? "#e7ddd1" : "#dfd9d5";
     ctx.fillRect(0, 0, 192, 192);
@@ -128,7 +130,7 @@ export function coverTexture() {
   });
 }
 
-export function paperTexture(leftPage: boolean) {
+function makepaperTexture(leftPage: boolean) {
   return paint(256, 320, (ctx) => {
     const across = ctx.createLinearGradient(leftPage ? 256 : 0, 0, leftPage ? 0 : 256, 0);
     across.addColorStop(0, "#e3d1b8");
@@ -229,31 +231,44 @@ export function rugTexture() {
   });
 }
 
-export function skyTexture() {
-  return paint(768, 640, (ctx) => {
+export const skyPadding = { x: 288, y: 224 };
+
+
+export function skyTexture(scale = 1, part: "all" | "sky" | "moon" = "all") {
+  const pad = part === "all" ? { x: 0, y: 0 } : skyPadding;
+  const { x: mx, y: my, extent } = windowMoon;
+  const width = part === "moon" ? 2 * extent : 768 + 2 * pad.x;
+  const height = part === "moon" ? 2 * extent : 640 + 2 * pad.y;
+  return paint(width * scale, height * scale, (ctx) => {
+    ctx.scale(scale, scale);
+    if (part === "moon") ctx.translate(extent - mx, extent - my);
+    else ctx.translate(pad.x, pad.y);
+    ctx.globalAlpha = part === "all" || part === "sky" ? 1 : 0;
     const sky = ctx.createLinearGradient(0, 0, 0, 640);
     sky.addColorStop(0, "#111a38");
     sky.addColorStop(0.7, "#304b70");
     sky.addColorStop(1, "#65556e");
     ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, 768, 640);
+    ctx.fillRect(-pad.x, -pad.y, 768 + 2 * pad.x, 640 + 2 * pad.y);
     const rng = randomSequence(96);
-    const mx = 500;
-    const my = 142;
+    ctx.globalAlpha = part === "all" || part === "moon" ? 1 : 0;
     const halo = ctx.createRadialGradient(mx, my, 23, mx, my, 180);
-    halo.addColorStop(0, "#b7d8ef5b");
+    halo.addColorStop(0, part === "moon" ? "#c9dff69a" : "#b7d8ef5b");
+    if (part === "moon") halo.addColorStop(0.21, "#bfd6f075");
     halo.addColorStop(1, "#b7d8ef00");
     ctx.fillStyle = halo;
-    ctx.fillRect(300, 0, 400, 350);
-    for (let i = 0; i < 38; i++) {
-      const x = rng() * 760;
-      const y = rng() * 450;
-      ctx.fillStyle = `rgba(232,238,249,${0.25 + rng() * 0.65})`;
+    if (part === "moon") ctx.fillRect(mx - extent, my - extent, extent * 2, extent * 2);
+    else ctx.fillRect(300, 0, 400, 350);
+    ctx.globalAlpha = part === "all" || part === "sky" ? 1 : 0;
+    for (const { x, y, alpha, radius } of windowStars(rng)) {
+      const falloff = part === "sky" ? Math.min(1, 0.27 + Math.hypot(x - mx, y - my) / 192) : 1;
+      ctx.fillStyle = `rgba(232,238,249,${alpha * falloff})`;
       ctx.beginPath();
-      ctx.arc(x, y, 0.7 + rng() * 1.9, 0, Math.PI * 2);
+      ctx.arc(x, y, radius * (part === "sky" ? 0.64 : 1), 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.beginPath();
+    ctx.globalAlpha = part === "all" || part === "moon" ? 1 : 0;
     ctx.arc(mx, my, 35, 0, Math.PI * 2);
     ctx.fillStyle = "#fff0ce";
     ctx.fill();
@@ -261,32 +276,65 @@ export function skyTexture() {
     ctx.clip();
     for (let i = 0; i < 22; i++) {
       ctx.beginPath();
-      ctx.ellipse(mx - 32 + rng() * 64, my - 32 + rng() * 64, 2 + rng() * 11, 2 + rng() * 8, rng() * 3, 0, Math.PI * 2);
-      ctx.fillStyle = "#afa7ab24";
-      ctx.fill();
+      const cx = mx - 32 + rng() * 64;
+      const cy = my - 32 + rng() * 64;
+      const rx = 2 + rng() * 11;
+      const ry = 2 + rng() * 8;
+      const tilt = rng() * 3;
+      if (part === "moon") {
+        ctx.save();
+        ctx.translate(cx, cy);
+        ctx.rotate(tilt);
+        ctx.scale(rx, ry);
+        const crater = ctx.createRadialGradient(-0.17, -0.21, 0.02, 0, 0, 1.35);
+        crater.addColorStop(0, "#8d80843a");
+        crater.addColorStop(0.6, "#a59a9b20");
+        crater.addColorStop(1, "#ada0a100");
+        ctx.fillStyle = crater;
+        ctx.fillRect(-1.35, -1.35, 2.7, 2.7);
+        ctx.restore();
+      } else {
+        ctx.ellipse(cx, cy, rx, ry, tilt, 0, Math.PI * 2);
+        ctx.fillStyle = "#afa7ab24";
+        ctx.fill();
+      }
     }
     ctx.restore();
 
-    for (let layer = 0; layer < 2; layer++) {
-      ctx.fillStyle = layer === 0 ? "#27354e" : "#171e35";
-      for (let i = 0; i < 11; i++) {
-        const x = i * 76 + rng() * 38 - 20;
-        const y = 590 - rng() * (layer === 0 ? 85 : 160) + 30 * layer;
-        const h = 72 + rng() * 66;
-        ctx.fillRect(x - 3, y, 7, 640 - y);
-        for (let branch = 0; branch < 4; branch++) {
-          const at = y - h + branch * h * 0.27;
-          const width = 12 + branch * 8;
-          ctx.beginPath();
-          ctx.moveTo(x, at);
-          ctx.quadraticCurveTo(x + width * 0.34, at + 17, x + width, at + 34);
-          ctx.quadraticCurveTo(x, at + 29, x - width, at + 38);
-          ctx.quadraticCurveTo(x - width * 0.33, at + 16, x, at);
-          ctx.fill();
+    ctx.globalAlpha = 1;
+    if (part === "all") {
+      for (let layer = 0; layer < 2; layer++) {
+        ctx.fillStyle = layer === 0 ? "#27354e" : "#171e35";
+        for (let i = 0; i < 11; i++) {
+          const x = i * 76 + rng() * 38 - 20;
+          const y = 590 - rng() * (layer === 0 ? 85 : 160) + 30 * layer;
+          const h = 72 + rng() * 66;
+          ctx.fillRect(x - 3, y, 7, 640 - y);
+          for (let branch = 0; branch < 4; branch++) {
+            const at = y - h + branch * h * 0.27;
+            const width = 12 + branch * 8;
+            ctx.beginPath();
+            ctx.moveTo(x, at);
+            ctx.quadraticCurveTo(x + width * 0.34, at + 17, x + width, at + 34);
+            ctx.quadraticCurveTo(x, at + 29, x - width, at + 38);
+            ctx.quadraticCurveTo(x - width * 0.33, at + 16, x, at);
+            ctx.fill();
+          }
         }
       }
     }
-    stipple(ctx, 107, 5);
+    if (part === "sky") {
+      const extra = randomSequence(444);
+      for (let i = 0; i < 32; i++) {
+        const x = i % 2 ? -extra() * pad.x : 770 + extra() * pad.x;
+        const y = extra() * 720 - 150;
+        ctx.fillStyle = `rgba(232,238,249,${0.2 + 0.52 * extra()})`;
+        ctx.beginPath();
+        ctx.arc(x, y, 0.49 + extra() * 1.14, 0, Math.PI * 2);
+        ctx.fill();
+      }
+    }
+    if (part === "all" || part === "sky") stipple(ctx, 107, 5);
   });
 }
 
@@ -323,4 +371,16 @@ export function contactTexture() {
     ctx.fillStyle = shadow;
     ctx.fillRect(0, 0, 96, 96);
   });
+}
+
+export function woodTexture(floor: boolean) {
+  return pooledTexture(`woodTexture/${floor}`, () => makewoodTexture(floor));
+}
+
+export function fiberTexture(kind: "linen" | "paper" | "plaster" | "edges") {
+  return pooledTexture(`fiberTexture/${kind}`, () => makefiberTexture(kind));
+}
+
+export function paperTexture(leftPage: boolean) {
+  return pooledTexture(`paperTexture/${leftPage}`, () => makepaperTexture(leftPage));
 }

@@ -173,7 +173,7 @@ function contact(model: Model, m: Palette, x: number, z: number, width: number, 
   model.panel([x, y, z], width, depth, m.contact, undefined, false).rotation.x = -Math.PI / 2;
 }
 
-function roomShell(model: Model, m: Palette) {
+function roomShell(model: Model, m: Palette, dusk: boolean) {
   const { width, depth, back } = floor;
   const { x, y, width: openingWidth, height: openingHeight } = windowOpening;
   const wallHeight = 14;
@@ -198,12 +198,48 @@ function roomShell(model: Model, m: Palette) {
   model.box([roomX, 0.106, back + 0.035], [width, 0.21, 0.079], m.trim);
 
   const sky = model.flat("#ffffff", { map: model.texture(skyTexture()), toneMapped: false });
-  model.panel([x, y, back - 0.212], openingWidth + 0.02, openingHeight + 0.02, sky, undefined, false);
+  const skyPanel = model.panel([x, y, back - 0.212], openingWidth + 0.02, openingHeight + 0.02, sky,
+    dusk ? model.moving : undefined, false);
+  function casing(pos: XYZ, size: XYZ, vertical: boolean) {
+    const piece = model.box(pos, size, m.casing);
+    if (!dusk) return;
+    const { uv, position, normal } = piece.geometry.attributes;
+    const close = uv.clone();
+    for (let index = 0; index < uv.count; index++) {
+      const depth = Math.abs(normal.getZ(index)) < 0.65;
+      const along = vertical ? position.getY(index) : position.getX(index);
+      const across = depth ? position.getZ(index) : vertical ? position.getX(index) : position.getY(index);
+      close.setXY(index, along * 0.35 + 0.5, across * 0.65 + 0.31);
+    }
+    piece.geometry.setAttribute("closeGrain", close);
+  }
+
+  let grain: { uv: BufferGeometry["attributes"][string]; original: Float32Array; close: Float32Array } | undefined;
+  let grainProgress = 1;
+  function windowGrain(t: number) {
+    if (t === grainProgress || !dusk) return;
+    if (!grain) {
+      // Both UV sets follow the same static batch and use exactly the original shadow mesh.
+      const frame = model.fixed.children.find(
+        (object): object is Mesh => object instanceof Mesh && object.material === m.casing,
+      );
+      if (!frame) return;
+      const { uv, closeGrain } = frame.geometry.attributes;
+      grain = { uv, original: Float32Array.from(uv.array), close: Float32Array.from(closeGrain.array) };
+      frame.geometry.deleteAttribute("closeGrain");
+    }
+    const { uv, original, close } = grain;
+    for (let index = 0; index < original.length; index++) {
+      uv.array[index] = t === 1 ? original[index] : close[index] + (original[index] - close[index]) * t;
+    }
+    uv.needsUpdate = true;
+    grainProgress = t;
+  }
   for (const px of [left + 0.025, x, right - 0.025]) {
-    model.box([px, y, back - 0.055], [px === x ? 0.078 : 0.13, openingHeight + 0.075, 0.22], m.casing);
+    casing([px, y, back - 0.055], [px === x ? 0.078 : 0.13, openingHeight + 0.075, 0.22], true);
   }
   for (const py of [bottom + 0.025, y, top - 0.025]) {
-    model.box([x, py, back - 0.052], [openingWidth - 0.055, py === y ? 0.075 : 0.125, 0.21], m.casing);
+    casing([x, py, back - 0.052], [openingWidth - 0.055, py === y ? 0.075 : 0.125, 0.21], false);
   }
   model.box([x, bottom - 0.029, back + 0.08], [openingWidth + 0.32, 0.105, 0.39], m.walnut);
   model.rod([left - 0.36, top + 0.16, back + 0.21], [right + 0.36, top + 0.16, back + 0.21], 0.025, m.brass);
@@ -214,12 +250,15 @@ function roomShell(model: Model, m: Palette) {
 
   model.box([-0.20, 0.019, 0.71], [6.30, 0.036, 4.64], m.rug, 0.018, undefined, false);
 
+  const prints = [];
   for (const [artZ, artY, artWidth, artHeight, variant] of [[-1.88, 2.82, 0.84, 1.06, 0], [-0.93, 2.57, 0.56, 0.76, 1]]) {
     model.box([floor.left + 0.035, artY, artZ], [0.095, artHeight, artWidth], m.darkWood, 0.02);
     const paint = model.flat("#beb0ae", { map: model.texture(printTexture(variant)) });
+    prints.push(paint);
     const panel = model.panel([floor.left + 0.084, artY, artZ], artWidth - 0.09, artHeight - 0.09, paint);
     panel.rotation.y = Math.PI / 2;
   }
+  return { sky: skyPanel, skyMap: sky.map, prints, casing: m.casing, windowGrain };
 }
 
 function curtain(model: Model, m: Palette, x: number, top: number, bottom: number, side: number) {
@@ -265,19 +304,19 @@ function plant(model: Model, m: Palette, x: number, y: number, z: number, size: 
   }
 }
 
-export async function createRoom(model: Model, nextSlice: () => Promise<void>) {
+export async function createRoom(model: Model, nextSlice: () => Promise<void>, dusk = false) {
   const m = await materials(model, nextSlice);
   await nextSlice();
-  roomShell(model, m);
+  const shell = roomShell(model, m, dusk);
   await nextSlice();
   sofa(model, m);
-  bookcase(model, m);
+  const shelfShade = bookcase(model, m);
   await nextSlice();
-  worktable(model, m);
+  const deskShade = worktable(model, m);
   chair(model, m);
   plant(model, m, -3.58, 0.038, -1.21, 0.47);
   contact(model, m, -3.58, -1.21, 0.82, 0.65, 0.047);
-  return album(model, m);
+  return { ...album(model, m), ...shell, shelfShade, deskShade };
 }
 
 function sofa(model: Model, m: Palette) {
@@ -392,6 +431,7 @@ function bookcase(model: Model, m: Palette) {
   model.cylinder([lx, 2.266, z], 0.038, 0.046, 0.21, m.brass);
   model.cylinder([lx, 2.429, z], 0.115, 0.216, 0.26, shelfShade);
   model.cylinder([lx, 2.296, z], 0.205, 0.21, 0.012, m.cream);
+  return shelfShade;
 }
 
 function worktable(model: Model, m: Palette) {
@@ -478,6 +518,7 @@ function worktable(model: Model, m: Palette) {
     [mugX + 0.157, top + 0.142, mugZ]).rotation.z = -Math.PI * 0.56;
   contact(model, m, mugX, mugZ, 0.46, 0.36, top + 0.004);
   contact(model, m, book.x, book.z, 1.48, 1.77, top + 0.005);
+  return { shade, rim, lining };
 }
 
 function chair(model: Model, m: Palette) {

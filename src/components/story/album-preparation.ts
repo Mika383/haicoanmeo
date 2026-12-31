@@ -5,8 +5,6 @@ type EssentialTask = () => Promise<unknown>;
 
 const curtainMedia =
   "(min-height: 590px) and (prefers-reduced-motion: no-preference)";
-let initialNavigationHandled = false;
-const reloadRoots = new WeakSet<HTMLDivElement>();
 
 function imageCopy(image: HTMLImageElement, maxSize: number) {
   const canvas = document.createElement("canvas");
@@ -39,6 +37,7 @@ export function prepareAlbum(
   onProgress: (preparation: Preparation) => void,
   onReady: () => void,
   extraTasks: EssentialTask[] = [],
+  settle: EssentialTask = async () => {},
 ) {
   const events = new AbortController();
   const { signal } = events;
@@ -48,41 +47,25 @@ export function prepareAlbum(
   const media = matchMedia(curtainMedia);
   const navigation = performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
-  if (
-    !initialNavigationHandled &&
-    navigation?.type === "reload" &&
-    new URL(navigation.name).pathname === location.pathname
-  ) {
-    reloadRoots.add(root);
+  const positionKey = `story-position:${location.pathname}`;
+  let restoreY = 0;
+  if (navigation?.type === "reload" || navigation?.type === "back_forward") {
+    try { restoreY = Math.max(0, Number(sessionStorage.getItem(positionKey)) || window.scrollY); } catch { restoreY = window.scrollY; }
   }
-  initialNavigationHandled = true;
-  const restartAtTop = reloadRoots.has(root);
-  if (restartAtTop && location.hash) {
-    history.replaceState(
-      history.state,
-      "",
-      location.pathname + location.search,
-    );
-  }
-  const hasHash = Boolean(location.hash);
+  if (restoreY > 0) root.dataset.albumRestoreY = String(restoreY);
+  const hasHash = Boolean(location.hash) && restoreY === 0;
   const restoreMode = history.scrollRestoration;
-  let holdingRestoration = restartAtTop && navigation?.loadEventEnd === 0;
+  let holdingRestoration = restoreY > 0;
+  if (holdingRestoration) setStoryScrollRestoration("manual");
   function restoreHistoryMode() {
     if (!holdingRestoration) return;
     holdingRestoration = false;
     setStoryScrollRestoration(restoreMode);
   }
-  if (holdingRestoration) {
-    setStoryScrollRestoration("manual");
-    window.addEventListener(
-      "pageshow",
-      () => {
-        requestAnimationFrame(restoreHistoryMode);
-      },
-      { once: true, signal },
-    );
-  }
-  if (hasHash || restartAtTop) window.scrollTo({ top: 0, behavior: "instant" });
+  window.addEventListener("pagehide", () => {
+    try { sessionStorage.setItem(positionKey, String(window.scrollY)); } catch { /* Optional per-tab restoration. */ }
+  }, {signal});
+  if (hasHash) window.scrollTo({ top: 0, behavior: "instant" });
 
   root.dataset.albumLoading = "";
   html.classList.add("is-preparing-album");
@@ -125,7 +108,7 @@ export function prepareAlbum(
     input,
   );
 
-  if (hasHash || restartAtTop) {
+  if (hasHash) {
     window.addEventListener(
       "scroll",
       () => {
@@ -151,11 +134,14 @@ export function prepareAlbum(
     return url;
   }
 
+  const nearAlbum = (image: HTMLImageElement) => !image.closest("[data-volume-motion] .album-leaf") ||
+    Boolean(image.closest("[data-album-near]"));
   function loadBackground() {
-    if (!ready || signal.aborted) return;
+    if (signal.aborted) return;
     for (const [image, request] of pending) {
-      if (root.contains(image)) continue;
+      if (root.contains(image) && nearAlbum(image)) continue;
       request.abort();
+      started.delete(image);
       image.removeAttribute("src");
       pending.delete(image);
     }
@@ -167,8 +153,22 @@ export function prepareAlbum(
     for (const image of root.querySelectorAll<HTMLImageElement>(
       "img[data-album-src]",
     )) {
-      if (pending.size >= 3) break;
+      if (!ready && !image.closest("[data-album-near]")) continue;
+      if (!nearAlbum(image)) {
+        if (image.hasAttribute("src")) image.removeAttribute("src");
+        delete image.dataset.albumDecoded;
+        delete image.dataset.albumFailed;
+        started.delete(image);
+        continue;
+      }
       if (started.has(image)) continue;
+      if (!image.closest("[data-volume-motion]") && image.closest(".album-leaf")) {
+        image.loading = "lazy";
+        image.src = image.dataset.albumSrc!;
+        started.add(image);
+        continue;
+      }
+      if (pending.size >= 3) continue;
       const source = image.dataset.albumSrc;
       if (!source) continue;
       started.add(image);
@@ -178,22 +178,18 @@ export function prepareAlbum(
       image.fetchPriority = "low";
       image.src = source;
       void decodeImage(image, request.signal).then((decoded) => {
+        if (pending.get(image) !== request) return;
         pending.delete(image);
-        loadBackground();
-        // Paint consumers keep a local snapshot of decoded card and portrait images.
-        if (decoded && image.closest("[data-memories], [data-profile-portrait]")) {
-          void copyForPaint(image, 750)
-            .then((url) => {
-              if (url) {
-                image.dataset.albumSnapshot = url;
-                image.dispatchEvent(new Event("album:snapshot", { bubbles: true }));
-              }
-            })
-            .catch(() => {});
+        if (!decoded && !request.signal.aborted) {
+          image.dataset.albumFailed = "";
+          image.dispatchEvent(new Event("album:decoded", { bubbles: true }));
         }
+        loadBackground();
       });
     }
   }
+
+  root.addEventListener("album:vicinity", loadBackground, { signal });
 
   const essential: EssentialTask[] = [
     async () => {
@@ -257,12 +253,13 @@ export function prepareAlbum(
     try {
       onProgress(null);
       onReady();
+      restoreHistoryMode();
     } finally {
       loadBackground();
     }
   }
 
-  const deadline = window.setTimeout(finish, 8000);
+  const deadline = window.setTimeout(finish, 9000);
   const reveal = window.setTimeout(() => {
     showing = true;
     publish();
@@ -293,8 +290,9 @@ export function prepareAlbum(
       .catch(() => {})
       .then(() => {
         complete += 1;
-        if (complete === essential.length) finish();
-        else publish();
+        if (complete === essential.length && !ready && !signal.aborted) {
+          void settle().catch(() => {}).then(finish);
+        } else publish();
       });
   }
 

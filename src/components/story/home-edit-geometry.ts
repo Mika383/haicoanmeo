@@ -2,7 +2,7 @@ import { useLayoutEffect, type RefObject } from "react";
 import { editGroups, groupNames, isPhotoField, isProfileGroup, type EditGroup } from "./home-edit-model";
 import { editPanelRegions, placeEditPanel, placeMobileCrop, type EditRect } from "./home-edit-placement";
 
-const scenes = ".opening-blind, .hero, .letter-title-panel, .profile, .counter, .book-paper, .album-room, #ending, #thanks";
+const scenes = ".os-welcome, .letter-title-panel, .profile, .counter, .book-paper, .album-room, #ending, #thanks";
 
 export function homePhotoButton(event: MouseEvent, root: HTMLDivElement, layer: HTMLDivElement) {
   if (!(event.target instanceof Element) || event.defaultPrevented) return;
@@ -45,13 +45,14 @@ function visible(element: HTMLElement, root: HTMLElement) {
 function editRect(elements: HTMLElement[], root: HTMLElement, layer: HTMLElement) {
   const first = elements[0];
   if (!first || first.closest("#ending[inert], .book-paper.is-folded")) return null;
+  if (first.matches(".os-cover") && root.hasAttribute("data-house-motion") && !first.hasAttribute("data-opening-flat")) return null;
   const profile = first.closest("[data-own-profile]");
   if (profile && (profile.hasAttribute("inert") ||
     (profile.closest(".is-letter-animated") && !profile.hasAttribute("data-profile-flat")))) return null;
   if (first.closest("#ending")?.parentElement?.querySelector(".page-curl:not([hidden])")) return null;
-  if (first.matches("#welcome-title") && first.closest(".opening.is-animated") &&
+  if (first.matches("#welcome-title") && first.closest(".os[data-title-motion]") &&
     !first.hasAttribute("data-welcome-resting")) return null;
-  if (first.closest(".opening.is-animated")?.querySelector(".opening-blind:not([hidden])")) return null;
+  if (first.closest(".os[data-title-motion]") && (first.closest("[inert]") || !first.closest(".os")?.querySelector(".os-copy[data-landed]"))) return null;
   const rects = elements.map((element) => element.getBoundingClientRect()).filter((rect) => rect.width && rect.height);
   if (!rects.length) return null;
   const left = Math.max(8, Math.min(...rects.map((rect) => rect.left)) - 7);

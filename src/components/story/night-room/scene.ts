@@ -7,6 +7,7 @@ import { createRoom, deskLight, Model, shelfLight } from "./model";
 import { cameraFov, desk, nightRoomPose, rectangleOf, rightPageCorners } from "./camera";
 import { glowTexture, stampTexture } from "./textures";
 
+
 type Quality = "low" | "auto";
 
 export interface RoomSize {
@@ -17,7 +18,9 @@ export interface RoomSize {
 }
 
 interface NightRoomOptions {
+  renderer?: WebGLRenderer;
   size: RoomSize;
+  dusk?: boolean;
   signal: AbortSignal;
   yieldWork(): Promise<void>;
 }
@@ -117,8 +120,10 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     logoTarget?.dispose();
     model.dispose();
     scene.clear();
-    renderer?.dispose();
-    if (!context.isContextLost()) renderer?.forceContextLoss();
+    if (!options.renderer) {
+      renderer?.dispose();
+      if (!context.isContextLost()) renderer?.forceContextLoss();
+    }
   }
 
   signal.addEventListener("abort", dispose, { once: true });
@@ -152,7 +157,8 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     const nextHeight = Math.max(1, size.height);
     const maxRatio = low ? (size.mobile ? 0.8 : 0.95) : (size.mobile ? 1.75 : 1.5);
     const ratio = Math.min(size.dpr, maxRatio, Math.sqrt(2_050_000 / (nextWidth * nextHeight)));
-    if (width === nextWidth && height === nextHeight && renderer.getPixelRatio() === ratio) return;
+    if (width === nextWidth && height === nextHeight && renderer.getPixelRatio() === ratio
+      && camera.aspect === nextWidth / nextHeight) return;
     width = nextWidth;
     height = nextHeight;
     renderer.setPixelRatio(ratio);
@@ -187,7 +193,7 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
   }
 
   try {
-    renderer = new WebGLRenderer({ canvas, context });
+    renderer = options.renderer ?? new WebGLRenderer({ canvas, context });
     renderer.setClearAlpha(0);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -196,7 +202,10 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     renderer.shadowMap.type = PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
-    const album = await createRoom(model, nextSlice);
+    const album = await createRoom(model, nextSlice, options.dusk);
+    const dusk = options.dusk && await (await import("./dusk-scene")).createDuskScene(model, album, camera, {
+      bounce, lamp, shelf, sofaBounce, glowMaterial,
+    }, nextSlice);
     await nextSlice();
     model.batch();
     shadows();
@@ -204,13 +213,20 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
 
     function draw(progress: number) {
       if (disposed || !renderer || context.isContextLost()) return;
-      updateCamera(camera, album, progress);
+      if (dusk && progress < 0) {
+        updateCamera(camera, album, 0);
+        dusk.render(progress);
+      } else {
+        if (dusk) dusk.restore();
+        updateCamera(camera, album, progress);
+      }
       renderer.render(scene, camera);
     }
 
     for (const texture of model.textures) {
       await nextSlice();
       renderer.initTexture(texture);
+      if (dusk) await finishGpuSlice();
     }
     await finishGpuSlice();
 
@@ -308,8 +324,18 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     await nextSlice();
     draw(1);
     await finishGpuSlice();
+    if (dusk) {
+      for (const progress of [-0.665, -0.56, -0.41, -0.21, -0.075]) {
+        await nextSlice();
+        draw(progress);
+        await finishGpuSlice();
+      }
+    }
 
     return {
+      shared: { model, scene, camera, room: album, lamp, moonlight: moon, shelf, bounce, sofaBounce,
+        linenGlow: glowMaterial, sprite: glow, dusk, renderer },
+      invalidate() { lastProgress = Number.NaN; },
       async warmFirstFrame() {
         await nextSlice();
         draw(0);

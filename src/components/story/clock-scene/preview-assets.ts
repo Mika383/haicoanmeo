@@ -9,6 +9,9 @@ const typescript = (directory: string, names: string[], prefix: string) => names
 ]);
 
 const assets = new Map<string, string>([
+  ["house/desk-objects.js", "src/components/story/house/desk-objects.ts"],
+  ["house/texture-pool.js", "src/components/story/house/texture-pool.ts"],
+  ["clock-scene/timing.js", "src/components/story/clock-scene/timing.ts"],
   ...typescript(clock, ["client", "desk-objects", "lamp", "prints", "room", "scene", "timing", "watch", "worker"], "clock"),
   ...typescript(room, ["model", "textures"], "night-room"),
   ["night-room/camera.js", room + "camera.js"],

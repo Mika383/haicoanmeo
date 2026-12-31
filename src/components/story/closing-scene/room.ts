@@ -14,10 +14,12 @@ import { coverClip } from "./cover-clip";
 export type RoomMode = "curl" | "room" | "desk";
 export type RoomFrame = { progress: number; dark: boolean; width: number; height: number; ratio: number; mode?: RoomMode };
 
-export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () => Promise<void>, signal: AbortSignal) {
+type SharedRoom = Awaited<ReturnType<typeof import("../night-room/scene").createNightRoom>>["shared"];
+
+export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () => Promise<void>, signal: AbortSignal, shared?: SharedRoom) {
   const context = canvas.getContext("webgl2", { antialias: true, powerPreference: "high-performance", alpha: true });
   if (!context) throw new Error("WebGL 2 unavailable");
-  const renderer = new WebGLRenderer({ canvas, context, antialias: true, alpha: true });
+  const renderer = shared?.renderer ?? new WebGLRenderer({ canvas, context, antialias: true, alpha: true });
   renderer.outputColorSpace = SRGBColorSpace;
   renderer.toneMapping = ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.03;
@@ -25,29 +27,38 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
   renderer.shadowMap.type = PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
   renderer.shadowMap.needsUpdate = true;
-  const model = new Model();
+  const model = shared?.model ?? new Model();
   const curl = createClosingCurl();
-  const scene = new Scene();
-  const camera = new PerspectiveCamera(cameraFov, 1, .075, 80);
+  const scene = shared?.scene ?? new Scene();
+  const camera = shared?.camera ?? new PerspectiveCamera(cameraFov, 1, .075, 80);
+  camera.near = .075; camera.far = 80;
+  camera.updateProjectionMatrix();
   scene.background = new Color("#202e49");
   scene.fog = new FogExp2("#2c221f", .025);
-  const room = await createRoom(model, yieldWork);
+  const room = shared?.room ?? await createRoom(model, yieldWork);
   signal.throwIfAborted();
   room.sky.visible = false;
   const rightPaper = model.fixed.children.find((node) => node instanceof Mesh
     && Math.abs(node.position.x - rightPage.x) < .001 && Math.abs(node.position.y - rightPage.y) < .001) as Mesh | undefined;
   const right = rightPaper?.material;
   const paperFaces = right instanceof MeshBasicMaterial ? [room.leftPaper, right] : [room.leftPaper];
+  const nightStart = shared && {
+    papers: paperFaces.map(paper => paper.color.clone()),
+    shade: room.deskShade.shade.emissiveIntensity,
+    rim: room.deskShade.rim.emissiveIntensity,
+    glow: shared.linenGlow.opacity,
+    coverShadow: room.coverShadow.opacity,
+  };
   const brass = model.matte("#795c4d", { roughness: .96 });
-  model.fixed.traverse((node) => {
+  if (!shared) model.fixed.traverse((node) => {
     if (node instanceof Mesh && node.material instanceof MeshStandardMaterial
       && Math.abs(node.position.x + .32) > 1.08 && Math.abs(node.position.x + .32) < 1.27
       && node.position.z < -2.8 && node.position.y > 2.1 && node.position.y < 2.9) node.material = brass;
   });
   await yieldWork();
   try {
-    const response = await fetch("/brand/logo-icon.webp", { signal });
-    if (response.ok) {
+    const response = !shared && await fetch("/brand/logo-icon.webp", { signal });
+    if (response && response.ok) {
       const image = await createImageBitmap(await response.blob());
       const stamp = stampTexture(image);
       if (stamp) {
@@ -64,14 +75,14 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
   await yieldWork();
   const exterior = createDawnWorld(model, camera);
   await yieldWork();
-  model.batch();
-  const lamp = new SpotLight("#ffd5aa", 30, 5.1, .74, .98, 1.5);
+  if (!shared) model.batch();
+  const lamp = shared?.lamp ?? new SpotLight("#ffd5aa", 30, 5.1, .74, .98, 1.5);
   lamp.position.set(deskLight.x, deskLight.y - .017, deskLight.z);
   lamp.target.position.set(1.62, desk.top - .03, 1.13);
   const shade = room.deskShade;
-  const shelf = new PointLight("#ffc194", 3.3, 4.3, 2);
+  const shelf = shared?.shelf ?? new PointLight("#ffc194", 3.3, 4.3, 2);
   shelf.position.set(shelfLight.x, shelfLight.y + .15, shelfLight.z + .26);
-  const moonlight = new SpotLight("#a9c6fc", 135, 16, .48, .53, 2);
+  const moonlight = shared?.moonlight ?? new SpotLight("#a9c6fc", 135, 16, .48, .53, 2);
   moonlight.position.set(.75, 5.84, -4.96);
   moonlight.target.position.set(-1.38, 0, -1.42);
   for (const light of [moonlight, lamp]) {
@@ -85,17 +96,17 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
     light.shadow.camera.near = light === lamp ? .065 : .35;
   }
   moonlight.shadow.camera.far = 13;
-  const sofaBounce = new PointLight("#ffd0a6", 1.8, 3.9, 2);
+  const sofaBounce = shared?.sofaBounce ?? new PointLight("#ffd0a6", 1.8, 3.9, 2);
   sofaBounce.position.set(-2.15, 2.10, -1.18);
   const windowBounce = new PointLight("#9dbdf0", .3, 8.3, 1.5);
   windowBounce.position.set(-.55, 2.65, -1.7);
-  const bounce = new HemisphereLight("#e3c9bc", "#715049", 1.32);
-  const linenGlow = new SpriteMaterial({
+  const bounce = shared?.bounce ?? new HemisphereLight("#e3c9bc", "#715049", 1.32);
+  const linenGlow = shared?.linenGlow ?? new SpriteMaterial({
     map: model.texture(glowTexture()), blending: AdditiveBlending, depthWrite: false, opacity: .34,
   });
   model.materials.add(linenGlow);
-  const sprite = new Sprite(linenGlow);
-  sprite.position.set(deskLight.x, deskLight.y + .105, deskLight.z);
+  const sprite = shared?.sprite ?? new Sprite(linenGlow);
+  sprite.position.set(deskLight.x, deskLight.y + (shared ? .10 : .105), deskLight.z);
   sprite.scale.set(1.19, 1.04, 1);
   const warm = new Color("#e3c9bc");
   const cold = new Color("#acb6d4");
@@ -127,7 +138,7 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
   let ratio = 0;
 
   function size(w: number, h: number, r: number) {
-    if (width === w && height === h && ratio === r) return;
+    if (!shared && width === w && height === h && ratio === r) return;
     width = w;
     height = h;
     ratio = r;
@@ -166,6 +177,17 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
     bounce.color.copy(cold).lerp(warm, roomLamp);
     bounce.groundColor.copy(coldWood).lerp(warmWood, roomLamp);
     bounce.intensity = mix(1.23, 1.49, roomLamp);
+    if (nightStart) {
+      // Carry the approved night lighting through the desk dolly. Introduce
+      // closing-only paper grading and filament continuously before the fold.
+      const blend = ease(progress, .02, .28);
+      paperFaces.forEach((paper, index) => paper.color.lerp(nightStart.papers[index], 1 - blend));
+      shade.shade.emissiveIntensity = mix(nightStart.shade, shade.shade.emissiveIntensity, blend);
+      shade.rim.emissiveIntensity = mix(nightStart.rim, shade.rim.emissiveIntensity, blend);
+      linenGlow.opacity = mix(nightStart.glow, linenGlow.opacity, blend);
+      room.coverShadow.opacity = mix(nightStart.coverShadow, room.coverShadow.opacity, blend);
+      filamentMaterial.opacity *= blend;
+    }
     exterior.update(progress, dark);
   }
 
@@ -279,7 +301,7 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
         curl.render(renderer, progress, frame.dark, camera.aspect);
         await finishPaint();
       }
-      for (const progress of [0, .34, .56, .75, .95]) {
+      for (const progress of [0, .34, .54, .56, .6, .75, .95]) {
         await yieldWork();
         update(progress, frame.dark);
         renderer.render(scene, camera);
@@ -294,10 +316,8 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
       await finishPaint();
     },
     dispose() {
-      scene.clear();
       curl.dispose();
-      model.dispose();
-      renderer.dispose();
+      if (!shared) { scene.clear(); model.dispose(); renderer.dispose(); }
     },
   };
 }

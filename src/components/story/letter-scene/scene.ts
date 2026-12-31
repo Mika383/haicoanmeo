@@ -114,7 +114,7 @@ export function createLetterScene(model: Model, camera: PerspectiveCamera, stamp
     }) : null;
     return { points, exposure, approach, pocketLip };
   }
-  return { lights, pose, dispose: () => key.shadow.dispose(), key };
+  return { lights, pose, setLogo: envelope.setLogo, dispose: () => key.shadow.dispose(), key };
 }
 
 export async function openLetterRenderer(

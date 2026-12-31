@@ -6,9 +6,13 @@ import { drawnPortraits, paperGrain, windowArtwork } from "./artwork";
 const scenePath = "src/components/story/letter-scene/";
 const roomPath = "src/components/story/night-room/";
 const sourceFiles = new Map<string, string>([
+  ["house/desk-objects.js", "src/components/story/house/desk-objects.ts"],
+  ["house/texture-pool.js", "src/components/story/house/texture-pool.ts"],
+  ["clock-scene/timing.js", "src/components/story/clock-scene/timing.ts"],
   ...["client", "projection", "props", "scene", "timing", "worker"].map((name): [string, string] => [`letter/${name}.js`, `${scenePath}${name}.ts`]),
   ...["model", "textures"].map((name): [string, string] => [`night-room/${name}.js`, `${roomPath}${name}.ts`]),
   ["night-room/camera.js", `${roomPath}camera.js`],
+  ["night-room/dusk-path.js", `${roomPath}dusk-path.js`],
   ["letter/letter.css", `${scenePath}letter.css`],
   ["logo.webp", "public/brand/logo-icon.webp"],
   ...["window", "leaves", "grain", "han", "hai", "paper-day", "paper-lamp", "fold-shadow"].map((name): [string, string] => [`${name}.webp`, `${scenePath}${name}.webp`]),

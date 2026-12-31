@@ -1,3 +1,4 @@
+import { pooledTexture } from "../house/texture-pool";
 import { CanvasTexture, SRGBColorSpace } from "three";
 import { windowMoon, windowStars } from "./dusk-path";
 
@@ -40,7 +41,7 @@ function stipple(ctx: OffscreenCanvasRenderingContext2D, seed: number, strength:
   ctx.putImageData(dots, 0, 0);
 }
 
-export function woodTexture(floor: boolean) {
+function makewoodTexture(floor: boolean) {
   return paint(768, 512, (ctx) => {
     const rng = randomSequence(floor ? 31 : 129);
     const rows = floor ? 14 : 5;
@@ -95,7 +96,7 @@ export function woodTexture(floor: boolean) {
   });
 }
 
-export function fiberTexture(kind: "linen" | "paper" | "plaster" | "edges") {
+function makefiberTexture(kind: "linen" | "paper" | "plaster" | "edges") {
   return paint(192, 192, (ctx) => {
     ctx.fillStyle = kind === "edges" ? "#e7ddd1" : "#dfd9d5";
     ctx.fillRect(0, 0, 192, 192);
@@ -129,7 +130,7 @@ export function coverTexture() {
   });
 }
 
-export function paperTexture(leftPage: boolean) {
+function makepaperTexture(leftPage: boolean) {
   return paint(256, 320, (ctx) => {
     const across = ctx.createLinearGradient(leftPage ? 256 : 0, 0, leftPage ? 0 : 256, 0);
     across.addColorStop(0, "#e3d1b8");
@@ -370,4 +371,16 @@ export function contactTexture() {
     ctx.fillStyle = shadow;
     ctx.fillRect(0, 0, 96, 96);
   });
+}
+
+export function woodTexture(floor: boolean) {
+  return pooledTexture(`woodTexture/${floor}`, () => makewoodTexture(floor));
+}
+
+export function fiberTexture(kind: "linen" | "paper" | "plaster" | "edges") {
+  return pooledTexture(`fiberTexture/${kind}`, () => makefiberTexture(kind));
+}
+
+export function paperTexture(leftPage: boolean) {
+  return pooledTexture(`paperTexture/${leftPage}`, () => makepaperTexture(leftPage));
 }

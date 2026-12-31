@@ -18,6 +18,7 @@ export interface RoomSize {
 }
 
 interface NightRoomOptions {
+  renderer?: WebGLRenderer;
   size: RoomSize;
   dusk?: boolean;
   signal: AbortSignal;
@@ -119,8 +120,10 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     logoTarget?.dispose();
     model.dispose();
     scene.clear();
-    renderer?.dispose();
-    if (!context.isContextLost()) renderer?.forceContextLoss();
+    if (!options.renderer) {
+      renderer?.dispose();
+      if (!context.isContextLost()) renderer?.forceContextLoss();
+    }
   }
 
   signal.addEventListener("abort", dispose, { once: true });
@@ -154,7 +157,8 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     const nextHeight = Math.max(1, size.height);
     const maxRatio = low ? (size.mobile ? 0.8 : 0.95) : (size.mobile ? 1.75 : 1.5);
     const ratio = Math.min(size.dpr, maxRatio, Math.sqrt(2_050_000 / (nextWidth * nextHeight)));
-    if (width === nextWidth && height === nextHeight && renderer.getPixelRatio() === ratio) return;
+    if (width === nextWidth && height === nextHeight && renderer.getPixelRatio() === ratio
+      && camera.aspect === nextWidth / nextHeight) return;
     width = nextWidth;
     height = nextHeight;
     renderer.setPixelRatio(ratio);
@@ -189,7 +193,7 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
   }
 
   try {
-    renderer = new WebGLRenderer({ canvas, context });
+    renderer = options.renderer ?? new WebGLRenderer({ canvas, context });
     renderer.setClearAlpha(0);
     renderer.outputColorSpace = SRGBColorSpace;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -329,6 +333,9 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     }
 
     return {
+      shared: { model, scene, camera, room: album, lamp, moonlight: moon, shelf, bounce, sofaBounce,
+        linenGlow: glowMaterial, sprite: glow, dusk, renderer },
+      invalidate() { lastProgress = Number.NaN; },
       async warmFirstFrame() {
         await nextSlice();
         draw(0);

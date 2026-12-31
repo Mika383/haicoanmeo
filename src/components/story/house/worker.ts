@@ -1,3 +1,4 @@
+import { buildOpening } from "./opening";
 import { WebGLRenderer } from "three";
 import { acts, type HouseAct, type HouseMessage, type HouseReply, type HouseRequest, type HouseStats } from "./acts";
 import { adapterKey, buildDesk, buildNight, type Adapter, type BuildContext } from "./adapters";
@@ -16,6 +17,7 @@ let scrolling = false, hidden = false, failed = false, warming = false;
 let scrollStarted = 0;
 let optionalWork = false;
 let captureShared: (() => () => void) | undefined;
+let openingBuild: Awaited<ReturnType<typeof buildOpening>> | undefined;
 let nightBuild: Awaited<ReturnType<typeof buildNight>> | undefined;
 let stamp: ImageBitmap | null = null;
 let print: ImageBitmap | undefined;
@@ -49,7 +51,7 @@ function paintPending() {
   pending = undefined;
   // A ready room may paint between closing warm-up slices. Put the draft pose back afterwards.
   const restoreDraft = warming ? captureShared?.() : undefined;
-  entry.device.presenting(true);
+  entry.device.presenting(true, request);
   try {
     const start = performance.now();
     const projection = entry.adapter.render(boundary ? { ...request, act: "letter", progress: 1 } : request);
@@ -93,7 +95,7 @@ async function fence() {
 async function warmTransitions() {
   // Shadow depth programs also depend on the previous render's light state.
   // Exercise real cross-act changes, not just poses within one light family.
-  const poses: [HouseAct, number][] = [["letter", 0], ["clock", .2], ["night", 1],
+  const poses: [HouseAct, number][] = [["opening", .79], ["letter", 0], ["clock", .2], ["night", 1],
     ["night", -.4], ["desk", .5], ["curl", .6], ["closing", .545]];
   warming = true;
   for (const before of poses) {
@@ -111,25 +113,29 @@ async function warmTransitions() {
 }
 
 async function prepare() {
-  while (adapters.size < 4 && !failed) {
+  while (adapters.size < 5 && !failed) {
     await slice();
-    const nearest = ["letter", "clock", "night", "closing"] as const;
+    const nearest = ["opening", "letter", "clock", "night", "closing"] as const;
     const target = nearest.indexOf(adapterKey(preferred) as typeof nearest[number]);
     let key = [...nearest].sort((a, b) => Math.abs(nearest.indexOf(a) - target) - Math.abs(nearest.indexOf(b) - target))
       .find(act => !adapters.has(act))!;
     if (key === "closing" && !adapters.has("night")) key = "night";
     if (key === "clock" && !adapters.has("letter")) key = "letter";
+    if (key === "letter" && !adapters.has("opening")) key = "opening";
     optionalWork = key === "closing";
     const start = performance.now();
     const assetVersion = logoRevision;
-    const device = key === "closing" ? adapters.get("night")!.device : createDevice(renderer);
+    const device = key === "closing" ? adapters.get("night")!.device : key === "letter" ? adapters.get("opening")!.device : createDevice(renderer);
     devices.add(device);
     const context: BuildContext = { canvas, renderer: device.renderer, signal: scope.signal, slice, fence,
       shared(capture) { captureShared = capture; } };
     const initial = { ...current, act: key };
     warming = true;
     let adapter: Adapter;
-    if (key === "night") {
+    if (key === "opening") {
+      openingBuild = await buildOpening(context, stamp); adapter = openingBuild.adapter;
+    } else if (key === "letter") adapter = openingBuild!.buildLetter();
+    else if (key === "night") {
       nightBuild = await buildNight(context, initial, stamp);
       adapter = nightBuild.night;
     } else if (key === "closing") adapter = await nightBuild!.buildClosing();
@@ -150,7 +156,7 @@ async function prepare() {
     if (key === "closing" && print) { adapter.print?.(print); print = undefined; }
     buildMs[key] = performance.now() - start;
     if (key === "closing") buildMs.desk = buildMs.curl = buildMs[key];
-    if (adapters.size === 4) {
+    if (adapters.size === 5) {
       optionalWork = true;
       await warmTransitions();
       optionalWork = false;

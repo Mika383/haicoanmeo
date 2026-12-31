@@ -1,11 +1,22 @@
+import { scrollPlateau } from "../motion/rest-stops";
+import { welcomeStop } from "../opening-scene/path";
 import type { HouseAct } from "./acts";
 
 export type JourneyGeometry = {
+  openingStart: number; openingEnd: number; openingHeight: number;
   letterStart: number; letterEnd: number; clockStart: number; clockEnd: number;
   duskEnd: number; roomStart: number; roomEnd: number; albumEnd: number;
   turnStart: number; turnEnd: number; closeStart: number; closeEnd: number;
   bookHeight: number; spreads: number;
 };
+export const openingRange = (height: number) => scrollPlateau(Math.ceil(Math.max(1740, height * 2.12) + height * .55), welcomeStop, Math.round(height * .9));
+export function journeyRestStops(g: JourneyGeometry) {
+  const h = (g.letterEnd - g.letterStart) / letterScreens;
+  return [g.openingStart + openingRange(g.openingHeight).start,
+    g.letterStart + letterOffset(.735) * h, g.letterStart + letterOffset(.90) * h,
+    g.clockStart + (g.clockEnd - g.clockStart) * 1.6 / 2.5,
+    spreadAnchor(g.spreads - 1, g)].filter(Number.isFinite);
+}
 export const readScreens = .55;
 export const flipScreens = .60;
 const spreadScreens = readScreens + flipScreens;
@@ -42,7 +53,8 @@ export function journeyAt(y: number, g: JourneyGeometry) {
   const close = portion(y, g.closeStart, g.closeEnd);
   const unfold = portion(y, g.roomEnd, g.albumEnd);
   let act: HouseAct = "letter", progress = 0;
-  if (y < g.letterEnd) progress = letterAt(y, g);
+  if (y < g.letterStart) { act = "opening"; progress = openingRange(g.openingHeight).progress(y - g.openingStart); }
+  else if (y < g.letterEnd) progress = letterAt(y, g);
   else if (y < g.clockStart) progress = .955 + .045 * portion(y, g.letterEnd, g.clockStart);
   else if (y < g.clockEnd) { act = "clock"; progress = portion(y, g.clockStart, g.clockStart + (g.clockEnd - g.clockStart) * 1.6 / 2.5); }
   else if (y < g.duskEnd) { act = "night"; progress = -1 + portion(y, g.clockEnd, g.duskEnd); }
@@ -50,7 +62,7 @@ export function journeyAt(y: number, g: JourneyGeometry) {
   else if (close < .28) { act = turn > 0 ? "curl" : "desk"; progress = turn > 0 ? turn : close > 0 ? 1 - close / .28 : unfold; }
   else { act = "closing"; progress = close; }
   const letter = act === "letter" ? progress : 1;
-  const clock = act === "letter" ? 0 : act === "clock" ? progress : 1;
+  const clock = act === "opening" || act === "letter" ? 0 : act === "clock" ? progress : 1;
   const dusk = act === "night" ? Math.min(0, progress) : -1;
   return {
     act, progress, letter, clock, dusk, unfold, spread, turn, close,
@@ -61,12 +73,13 @@ export function journeyAt(y: number, g: JourneyGeometry) {
     letterVisible: y >= g.letterStart && y < g.clockStart,
     counterVisible: y >= g.clockStart && y < g.duskEnd,
     duskVisible: y >= g.clockEnd && y < g.duskEnd,
-    visible: y >= g.letterStart,
-    next: (act === "letter" ? "clock" : act === "clock" ? "night" : act === "night" ? "desk" : "closing") as HouseAct,
+    visible: y >= g.openingStart,
+    next: (act === "opening" ? "letter" : act === "letter" ? "clock" : act === "clock" ? "night" : act === "night" ? "desk" : "closing") as HouseAct,
   };
 }
 
 export function journeyAnchor(id: string, g: JourneyGeometry) {
+  if (id === "welcome") return g.openingStart;
   if (id === "about-us") return g.letterStart;
   if (id === "introductions") return g.letterStart + (g.letterEnd - g.letterStart) * (letterOffset(.735) + .1) / letterScreens;
   if (id === "hai") return g.letterStart + (g.letterEnd - g.letterStart) * (letterOffset(.90) + .1) / letterScreens;

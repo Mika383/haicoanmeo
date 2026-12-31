@@ -101,3 +101,12 @@ body:has([data-home-preview]) header.glass-surface:not(.site-bar) { display: non
 
 
 .story-app[data-house-motion] #about-us .letter-stage { height: 100dvh; --stage-height: 100dvh; }
+
+/* Rasterize the letter and counter once behind the loading blind. */
+.story-app[data-house-priming] :is(.letter-stage, .time-stage) {
+  visibility: visible !important;
+  opacity: .004 !important;
+  translate: 0 var(--prime-shift) !important;
+  will-change: opacity, translate;
+  pointer-events: none;
+}

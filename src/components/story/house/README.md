@@ -19,9 +19,9 @@ house.print(bitmap); // transfers ownership; the caller must not reuse the bitma
 ```
 
 `show` derives width/height/DPR from the host; explicit overrides are useful in tests.
-Progress ranges: letter/clock/desk/curl/closing 0..1; night -1..1.
+Progress ranges: opening/letter/clock/desk/curl/closing 0..1; night -1..1.
 `desk` and `curl` preserve the existing RoomMode meanings; `closing` means `room`.
-`opening` is reserved in the type vocabulary and has no adapter.
+`opening` uses `createOpeningScene` on this same device, worker and canvas.
 The latest pending request replaces older ones. `show` resolves with the paint,
 or a `{status: "superseded" | "disposed" | "fallback"}` cancellation result.
 `onPaint` runs immediately on the worker message, so projected HTML follows the displayed paper. Successful promises wait two animation frames. The dev
@@ -47,7 +47,7 @@ visits predecessor light configurations needed by three's shadow depth programs.
 ## Homepage integration
 
 `home.ts` owns the homepage connection for its entire React mount. `homepage.tsx`
-creates it before preparation and passes letter/clock readiness promises into the
+creates it before preparation and passes opening/letter/clock readiness promises into the
 existing nine-second loading deadline. The fixed `.house-host` stays behind the
 chapters through theme, language and chapter changes. `onReady` reports adapter
 readiness independently of the final all-scenes preparation percentage.
@@ -88,6 +88,29 @@ faces. Use `data-profile-flat` and `data-counter-flat` for the other holds.
 New copy, decoded media and page structure invalidate the affected album print.
 Placement should check the actual projected element and ancestor `inert`.
 
-For the next opening, add an adapter to this worker and extend `journey.ts`
-before `letterStart`. Hand off to the letter-zero pose using this same host
-and scheduler. `returnToOpening` already jumps to offset zero under the mist.
+`opening.ts` shares the approved opening backdrop/camera/lights with the entering
+letter. Opening-local coordinates are translated into the existing desk origin.
+The envelope and its separate sheet enter together. Once paper fills the screen
+at .32, the original letter desk/lights resume under the opaque HTML; its late
+letter-to-clock handoff stays unchanged. HTML desk shadows fade in at this cover.
+`opening-home.ts` binds `createOpeningHtml`, the pin and pull/keyboard/drag input.
+The wrapper owns exactly its measured travel (`pinSpacing: false`), so letter
+starts at opening end without another viewport of empty desk. Its editable cover
+print lives in the fixed host until the envelope enters, then returns to normal
+flow on cleanup/fallback. The opening's .79 plateau remains in `journey.ts`.
+No preview surface, extra worker, canvas, Lenis, or permanent idle rAF is mounted.
+The closed poster is present before the first paint. After the unchanged nine
+second preparation deadline, the open poster follows input until a worker paint.
+Reduced motion, short viewports and renderer failure show ordinary static HTML.
+
+`openingRange` inserts the .79 introduction plateau before `letterStart`.
+`journeyRestStops` derives five measured stops: introduction, both profiles,
+completed counter and ending. `runtime.js` attaches one rest controller to its
+existing optional Lenis. Native touch momentum works without Lenis; programmatic
+navigation cancels the controller. Album reading holds remain independent.
+`returnToOpening` jumps to zero beneath the mist and resets the closed curtain.
+
+Album HTML and printed faces use `paper-left/right.webp`, exported from the
+original 3D paper generator including its material tint. Copy budgets use actual
+page, photo and heading heights. Print work waits for a quiet scroll interval;
+all four layout endpoint comparisons are in the package-4 evidence directory.

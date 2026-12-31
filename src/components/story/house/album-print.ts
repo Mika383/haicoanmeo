@@ -1,4 +1,5 @@
-﻿const paperUrl = "/story/closing/paper-light.webp";
+﻿const paperUrl = "/story/house/paper-right.webp";
+const leftPaperUrl = "/story/house/paper-left.webp";
 const tapeUrl = "/story/closing/tape.webp";
 const flowerUrl = "/story/house/pressed-flower.svg";
 const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
@@ -6,30 +7,22 @@ const clamp = (value: number, max: number) => Math.max(0, Math.min(max, value));
 export function createAlbumPrinter() {
   const canvas = document.createElement("canvas");
   const ctx = canvas.getContext("2d", { willReadFrequently: true });
-  const paper = new Image(), tape = new Image(), flower = new Image();
-  paper.src = paperUrl; tape.src = tapeUrl; flower.src = flowerUrl;
-  const ready = Promise.all([paper, tape, flower].map(image => image.decode().catch(() => {})));
+  const paper = new Image(), leftPaper = new Image(), tape = new Image(), flower = new Image();
+  paper.src = paperUrl; leftPaper.src = leftPaperUrl; tape.src = tapeUrl; flower.src = flowerUrl;
+  const ready = Promise.all([paper, leftPaper, tape, flower].map(image => image.decode().catch(() => {})));
   const usable = (image: HTMLImageElement) => image.complete && image.naturalWidth > 0;
 
-  function paint(leaf: HTMLElement, dark: boolean) {
+  function paint(leaf: HTMLElement) {
     if (!ctx || !leaf.isConnected) return false;
     const width = leaf.offsetWidth, height = leaf.offsetHeight;
     if (!width || !height) return false;
     const scale = Math.min(1.12, 690 / width, 920 / height);
     canvas.width = Math.round(width * scale); canvas.height = Math.round(height * scale);
     ctx.scale(canvas.width / width, canvas.height / height);
-    ctx.fillStyle = dark ? "#e6d4b4" : "#f3e8cf";
+    ctx.fillStyle = "#faf0dd";
     ctx.fillRect(0, 0, width, height);
-    if (usable(paper)) ctx.drawImage(paper, 0, 0, width, height);
-    ctx.fillStyle = dark ? "#66321724" : "#66321709";
-    ctx.fillRect(0, 0, width, height);
-    const angle = 107 * Math.PI / 180;
-    const dx = Math.sin(angle), dy = -Math.cos(angle);
-    const length = (Math.abs(dx * width) + Math.abs(dy * height)) / 2;
-    const shade = ctx.createLinearGradient(width / 2 - dx * length, height / 2 - dy * length,
-      width / 2 + dx * length, height / 2 + dy * length);
-    shade.addColorStop(.56, "#552a1800"); shade.addColorStop(1, "#552a1825");
-    ctx.fillStyle = shade; ctx.fillRect(0, 0, width, height);
+    const sheet = leaf.dataset.albumSide === "left" ? leftPaper : paper;
+    if (usable(sheet)) ctx.drawImage(sheet, 0, 0, width, height);
     if (leaf.dataset.albumLeaf === "flower" && usable(flower)) {
       ctx.drawImage(flower, width * .28, (height - width * .44 / .65) / 2, width * .44, width * .44 / .65);
     }
@@ -100,16 +93,23 @@ export function createAlbumPrinter() {
       }
       ctx.restore();
     }
+    const herb = leaf.querySelector<HTMLElement>(".memory-pressed-flower");
+    if (herb && usable(flower)) {
+      const r = herb.getBoundingClientRect();
+      ctx.save(); ctx.translate((r.left - box.left + r.width / 2) * sx, (r.top - box.top + r.height / 2) * sy);
+      ctx.rotate(13 * Math.PI / 180);
+      ctx.drawImage(flower, -herb.offsetWidth / 2, -herb.offsetHeight / 2, herb.offsetWidth, herb.offsetHeight); ctx.restore();
+    }
     return true;
   }
-  return async (leaf: HTMLElement, dark: boolean) => {
+  return async (leaf: HTMLElement) => {
     await ready;
     const transform = leaf.style.transform;
     try {
       // Measure the same unprojected layout the texture occupies, including
       // the quadrilateral's skew on the left page.
       if (transform) leaf.style.transform = "none";
-      if (!paint(leaf, dark)) return;
+      if (!paint(leaf)) return;
       return createImageBitmap(canvas, { imageOrientation: "flipY" });
     } finally {
       if (transform) leaf.style.transform = transform;

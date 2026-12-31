@@ -1,0 +1,48 @@
+.story-app .os { min-height: 100svh; background: transparent; }
+.story-app .os-stage { position: relative; height: 100svh; background: transparent; }
+.story-app[data-house-motion] .os[data-painted] .os-poster { visibility: hidden; }
+.story-app .os .os-copy { overflow: visible; }
+.story-app .os .welcome-copy h1 { font: 500 clamp(3.05rem,5.5vw,5.5rem)/1.04 Literata,Georgia,serif; letter-spacing: -.052em; margin: .16em 0 .23em; }
+.story-app .os .welcome-copy h1 em { color: var(--accent); }
+.story-app .os-cover { position: absolute; inset: 0 auto auto 0; width: 320px; height: 288px; margin: 0; padding: 12px 12px 8px; transform-origin: 0 0; border-radius: var(--cut); border: 1px solid #ddcca8; background: #efe3cc url('/story/opening/paper-fiber.webp') 0 0 / 100% 100%; box-shadow: 2px 2px 0 #d2ba93,4px 2px 0 #8d6a50; }
+.story-app .os-print { padding: 0; border: 0; height: 90%; border-radius: var(--cut); }
+.story-app .os-print :is(img,.photo-placeholder) { width:100%; height:100%; display:block; object-fit:cover; }
+.story-app .os-cover figcaption { margin-top:4px; padding:0; color:#4c322c; font:500 italic .87rem/1.4 Literata,Georgia,serif; }
+.story-app .os-cover [data-home-photo-preview] { position:absolute; inset:12px 12px 10%; border-radius:var(--cut); background-size:cover; background-position:center; }
+.story-app .os-preparation { position:absolute; top:14px; left:50%; translate:-50% 0; color:#493126; font-size:.8rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.story-app[data-album-loading] .os-pull :is(button,.os-pull-hint) { visibility:hidden; }
+.story-app .os .site-bar { position:absolute; z-index:5; top:0; left:0; right:0; color:#fff4df; }
+.story-app .os .site-bar :is(button,a) { color:inherit; background:#342a29d9; border-color:#ecddc770; }
+.dark .story-app .os { --ink:#fcf0df; --accent:#f2b3b0; --blind-image:url('/story/opening/closed-wide-dark.webp'); --welcome-image:url('/story/opening/welcome-wide-dark.webp'); }
+.dark .story-app .os-preparation { color:#fae7d0; }
+.story-app[data-house-static] .os { min-height:0; }
+.story-app[data-house-static] .os-stage { height:auto; min-height:100svh; }
+.story-app[data-house-static] .os-pull { display:none; }
+.story-app[data-house-static] .os-poster { background-image:var(--welcome-image); }
+.story-app[data-house-static] .os-welcome { position:relative; min-height:100svh; display:grid; grid-template-columns:1.45fr 1fr; align-items:center; gap:9%; padding:100px 10%; visibility:visible; background:#f4e3c8c9; }
+.dark .story-app[data-house-static] .os-welcome { background:#14223bde; }
+.story-app[data-house-static] .os .os-copy { position:relative; inset:auto; width:auto; opacity:1!important; translate:none!important; }
+.story-app[data-house-static] .os .os-cover { position:relative; inset:auto; width:min(100%,270px); height:auto; aspect-ratio:10/9; opacity:1; transform:none!important; }
+.story-app[data-house-static] .os :is(.os-byline,.os-album,.os-eyebrow) { opacity:1; transform:none; pointer-events:auto; }
+@media (max-width:699px) {
+  .story-app .os .welcome-copy h1 { font-size:clamp(2.2rem,9.7vw,3.45rem); letter-spacing:-.055em; }
+  .dark .story-app .os { --blind-image:url('/story/opening/closed-tall-dark.webp'); --welcome-image:url('/story/opening/welcome-tall-dark.webp'); }
+  .story-app[data-house-static] .os-welcome { grid-template-columns:1fr; gap:40px; }
+  .story-app[data-house-static] .os .os-cover { justify-self:center; }
+}
+
+.story-app .os .os-copy[hidden] { display:block!important; opacity:0!important; pointer-events:none; }
+.story-app .os a.os-album { color:#fff0de; }
+.dark .story-app .os a.os-album { color:#361d27; background:#f1c4b6; border-color:#f1c4b6; }
+.story-app .os .site-bar :is(button,a) { padding:7px 12px; border:1px solid #ecddc770; border-radius:20px; }
+
+.story-app .os[data-opening-revealed] .os-poster { background-image:var(--welcome-image); }
+.story-app .os .os-button { font:600 .78rem/1.2 var(--sans); }
+
+.story-app[data-album-loading] .os .os-poster { visibility:visible!important; }
+
+.story-app[data-motion-pending] .os-pull :is(button,.os-pull-hint) { visibility:hidden; }
+
+.story-app .house-host > .os-cover { z-index:2; pointer-events:none; }
+.dark .story-app .os-cover { color:#2e231b; background-color:#bda386; border-color:#aa8b6e; box-shadow:2px 2px 0 #97785f,4px 2px 0 #684d40; }
+.dark .story-app .os-print img { filter:brightness(.61) sepia(.26) saturate(.85); }

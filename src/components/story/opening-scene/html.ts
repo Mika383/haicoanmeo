@@ -14,7 +14,7 @@ export function createOpeningHtml(root: HTMLElement, motion?: typeof gsap) {
   const cover=root.querySelector<HTMLElement>("[data-cover]")!;
   void cover.querySelector("img")?.decode().catch(()=>{});
   const album=root.querySelector<HTMLAnchorElement>("[data-album]")!;
-  const words=title.querySelectorAll("[data-welcome-word]").length;
+  const wordCount=()=>title.querySelectorAll("[data-welcome-word]").length;
   const animator=motion?setupWelcomeWords(title,motion):undefined;
   let previous=-1;
   let progress=0;
@@ -24,13 +24,14 @@ export function createOpeningHtml(root: HTMLElement, motion?: typeof gsap) {
     const landed=!animator||title.hasAttribute("data-welcome-resting");
     const show=idle||(landed&&progress>=.74&&progress<.865);
     copy.toggleAttribute("data-landed",show);
+    cover.toggleAttribute("data-opening-flat", idle || show && progress <= .797);
     album.tabIndex=show?0:-1;
   }
   const settled=new MutationObserver(showDetails);
   settled.observe(title,{attributes:true,attributeFilter:["data-welcome-resting"]});
 
   return {
-    stage,mark,pull,title,album,
+    stage,mark,pull,title,album,cover,
     measure(size: OpeningSize) {
       const anchor=pullAnchor(size);
       control.style.left=anchor.x+"px";
@@ -70,6 +71,7 @@ export function createOpeningHtml(root: HTMLElement, motion?: typeof gsap) {
       eyebrow.style.opacity=String(sweep>0?1:0);
       eyebrow.style.translate=`0 ${7*(1-sweep)}px`;
 
+      const words=wordCount();
       const count=p<.55?0:p>=.74?words:1+Math.floor(clamp((p-.55)/.19)*(words-1));
       if(count!==previous||instant) {
         animator?.update(count,instant);
@@ -88,6 +90,8 @@ export function createOpeningHtml(root: HTMLElement, motion?: typeof gsap) {
     },
     staticView() {
       idle=true;
+      for (const property of ["opacity", "translate"]) { copy.style.removeProperty(property); eyebrow.style.removeProperty(property); }
+      for (const property of ["filter", "transform"]) cover.style.removeProperty(property);
       animator?.cleanup();
       title.setAttribute("data-welcome-resting","");
       title.style.removeProperty("visibility");
@@ -96,6 +100,11 @@ export function createOpeningHtml(root: HTMLElement, motion?: typeof gsap) {
       cover.setAttribute("data-paper-in-view","");
       section.inert=false;
       pull.tabIndex=-1;
+      showDetails();
+    },
+    retainRestingTitle() {
+      animator?.update(wordCount(),true);
+      previous=wordCount();
       showDetails();
     },
     wordsLanded() {

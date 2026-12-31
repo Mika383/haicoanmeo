@@ -17,7 +17,7 @@ export type Shot = {
   dark: boolean;
 };
 
-export function createLetterScene(model: Model, camera: PerspectiveCamera, stamp: ImageBitmap | null) {
+export function createLetterScene(model: Model, camera: PerspectiveCamera, stamp: ImageBitmap | null, arriving = false) {
   model.fixed.position.set(desk.x, desk.top, desk.z);
   model.moving.position.copy(model.fixed.position);
   const grain = model.texture(woodTexture(false));
@@ -74,6 +74,10 @@ export function createLetterScene(model: Model, camera: PerspectiveCamera, stamp
     const deskProgress = progress >= handoff ? 0 : progress;
     model.moving.visible = progress < handoff;
     const { sheet, approach, exposure, obscured } = envelope.pose(deskProgress, aspect, dark);
+    if (arriving) {
+      const arrival = between(deskProgress, 0, .032);
+      model.moving.position.set(desk.x - 3.2 * (1 - arrival), desk.top + .028 * Math.sin(arrival * Math.PI), desk.z);
+    }
     const travel = between(deskProgress, 0.13, 0.252);
     // The final top-down camera makes all four paper corners land on the
     // viewport simultaneously. CSS can then drop the matrix without a cut.

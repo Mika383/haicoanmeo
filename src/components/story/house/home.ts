@@ -9,6 +9,7 @@ import { journeyAt, type JourneyGeometry } from "./journey";
 import { clockDuration, clockExit, clockHandoff, smooth } from "../clock-scene/timing";
 
 export function mountHomepageHouse(root: HTMLElement) {
+  const opening = root.querySelector<HTMLElement>("[data-opening]")!;
   const host = root.querySelector<HTMLElement>(".house-host")!;
   const chapter = root.querySelector<HTMLElement>("#about-us")!;
   const letterStage = chapter.querySelector<HTMLElement>(".letter-stage")!;
@@ -22,13 +23,14 @@ export function mountHomepageHouse(root: HTMLElement) {
   const ready = new Set<HouseAct>();
   const waiting = new Map<HouseAct, Set<() => void>>();
   let failed = !media.matches || typeof Worker === "undefined" || !HTMLCanvasElement.prototype.transferControlToOffscreen;
-  let disposed = false, quiet = 0, scheduled = 0, lastKey = "", moving = false;
+  let priming = false, disposed = false, quiet = 0, scheduled = 0, lastKey = "", moving = false;
   let layers: ReturnType<typeof createLetterLayers> | undefined;
   let dusk: ReturnType<typeof createDuskTransition> | undefined;
   let albumRenderer: ((position: ReturnType<typeof journeyAt>, paint?: HousePaint) => AlbumPose | undefined) | undefined;
+  let openingTug = 0;
   let stats: HouseStats | undefined;
   let painted: HousePaint | undefined;
-  let geometry: JourneyGeometry = { letterStart: Infinity, letterEnd: Infinity, clockStart: Infinity,
+  let geometry: JourneyGeometry = { openingStart: 0, openingEnd: Infinity, openingHeight: innerHeight, letterStart: Infinity, letterEnd: Infinity, clockStart: Infinity,
     clockEnd: Infinity, duskEnd: Infinity, roomStart: Infinity, roomEnd: Infinity, albumEnd: Infinity,
     turnStart: Infinity, turnEnd: Infinity, closeStart: Infinity, closeEnd: Infinity, bookHeight: 1, spreads: 1 };
   let current = journeyAt(0, geometry);
@@ -82,8 +84,8 @@ export function mountHomepageHouse(root: HTMLElement) {
   });
   if (house) {
     house.logo(logo?.dataset.nightLogo ?? "/brand/logo-icon.webp");
-    void house.show({ act: "letter", progress: 0, dark: isDark(), homepage: true });
-    house.prefer("clock");
+    void house.show({ act: "opening", progress: 0, dark: isDark(), homepage: true });
+    house.prefer("opening");
     layers = createLetterLayers(root);
     dusk = createDuskTransition(host, { logo: logo?.dataset.nightLogo, shared: true });
   }
@@ -99,9 +101,10 @@ export function mountHomepageHouse(root: HTMLElement) {
   }
   function draw() {
     scheduled = 0;
-    if (disposed) return;
+    if (disposed || priming) return;
     const dark = isDark();
     const theme = dark ? "dark" : "light";
+    if (opening.dataset.theme !== theme) opening.dataset.theme = theme;
     root.dataset.letterTheme = theme; root.dataset.theme = theme; time.dataset.theme = theme;
     if (failed || !house) return;
     current = journeyAt(window.scrollY, geometry);
@@ -141,8 +144,10 @@ export function mountHomepageHouse(root: HTMLElement) {
     host.toggleAttribute("data-house-dusk", current.duskVisible);
     const colors = dark ? ["#1d294d", "#393852", "#714953"] : ["#ddacc2", "#f3b8b4", "#ffd4ad"];
     host.style.setProperty("--house-sky", `linear-gradient(180deg in oklab, ${colors[0]}, ${colors[1]} 53%, ${colors[2]})`);
-    const scene = current.act === "closing" ? `closing/${current.close > .7 ? (dark ? "blue" : "dawn") : "room"}` : current.act === "letter" ? `house/letter/poster-${theme}` : current.act === "clock" ? `clock/poster-${theme}` : "night-room/room";
-    poster.style.backgroundImage = `url("/story/${scene}-${innerWidth < innerHeight ? "portrait" : "wide"}.webp")`;
+    const scene = current.act === "opening" ? `opening/closed` : current.act === "closing" ? `closing/${current.close > .7 ? (dark ? "blue" : "dawn") : "room"}` : current.act === "letter" ? `house/letter/poster-${theme}` : current.act === "clock" ? `clock/poster-${theme}` : "night-room/room";
+    poster.style.backgroundImage = current.act === "opening"
+      ? `url("/story/opening/${current.progress < .3 ? "closed" : "welcome"}-${innerWidth < 700 ? "tall" : "wide"}-${theme}.webp")`
+      : `url("/story/${scene}-${innerWidth < innerHeight ? "portrait" : "wide"}.webp")`;
     const volume = current.act === "desk" || current.act === "curl";
     host.toggleAttribute("data-album-poster", volume);
     if (volume) {
@@ -154,11 +159,12 @@ export function mountHomepageHouse(root: HTMLElement) {
     root.dispatchEvent(new Event("house:position"));
     if (!current.visible) return;
     const progress = current.act === "letter" && current.progress >= .32 && current.progress < .955 ? .32 : current.progress;
-    const low = moving && !ready.has("closing");
-    const key = `${current.act}/${progress.toFixed(5)}/${dark}/${innerWidth}/${innerHeight}/${low}/${album?.spread ?? ""}/${album?.total ?? ""}/${album?.prints?.join("/") ?? ""}`;
+    const low = moving && (!ready.has("closing") || current.act === "opening" || current.act === "clock");
+    const key = `${current.act}/${progress.toFixed(5)}/${dark}/${innerWidth}/${innerHeight}/${low}/${album?.spread ?? ""}/${album?.total ?? ""}/${album?.prints?.join("/") ?? ""}/${openingTug.toFixed(3)}`;
     if (key !== lastKey) {
       lastKey = key;
-      void house.show({ act: current.act, progress, dark, album, homepage: true, albumCover: current.act === "closing" && current.close < .475, low: low || undefined });
+      void house.show({ act: current.act, progress, dark, album, homepage: true, albumCover: current.act === "closing" && current.close < .475,
+        ...(current.act === "opening" ? { time: performance.now() / 1000, moving, tug: openingTug } : {}), low: low || undefined });
       house.prefer(current.next);
     }
   }
@@ -202,7 +208,30 @@ export function mountHomepageHouse(root: HTMLElement) {
       geometry = { ...geometry, ...next };
       root.dispatchEvent(new CustomEvent("house:measure", { detail: geometry })); schedule();
     },
+    // The first raster of these large HTML stages can block the GPU for about
+    // 80 ms. Draw them once, imperceptibly, while the loading blind is closed.
+    async prime() {
+      if (failed || disposed || !house || window.scrollY > 1) return;
+      const stages = [letterStage, time];
+      const frame = () => new Promise<void>(resolve => {
+        const timer = window.setTimeout(resolve, 120);
+        requestAnimationFrame(() => { clearTimeout(timer); resolve(); });
+      });
+      priming = true;
+      try {
+        for (const stage of stages) stage.style.setProperty("--prime-shift", `${-stage.getBoundingClientRect().top}px`);
+        counter.paint(1, true);
+        root.setAttribute("data-house-priming", "");
+        for (let count = 0; count < 24 && !disposed; count++) await frame();
+      } finally {
+        priming = false;
+        root.removeAttribute("data-house-priming");
+        for (const stage of stages) stage.style.removeProperty("--prime-shift");
+        if (!disposed) draw();
+      }
+    },
     sync: draw,
+    tugOpening(value: number) { openingTug = value; schedule(); },
     print(bitmap: ImageBitmap, key?: string) { if (house && !failed && !disposed) house.print(bitmap, key); else bitmap.close(); },
     retainPrints(keys: string[]) { house?.retainPrints(keys); },
     onAlbumRender(listener: typeof albumRenderer) { albumRenderer = listener; return () => { albumRenderer = undefined; }; },

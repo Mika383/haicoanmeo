@@ -10,7 +10,7 @@ import { clockDuration, clockExit, clockHandoff, smooth } from "../clock-scene/t
 import type { HouseAct, HousePaint, HouseRequest } from "./acts";
 import { captureRoom } from "./room-state";
 
-type Projection = Partial<Pick<HousePaint, "points" | "pocketLip" | "approach" | "pageBounds" | "clip" | "sky" | "album" | "printed" | "coverLeaf">>;
+type Projection = Partial<Pick<HousePaint, "points" | "pocketLip" | "approach" | "pageBounds" | "clip" | "sky" | "album" | "printed" | "coverLeaf" | "openingCover">>;
 export type Adapter = {
   warm(request: HouseRequest): Promise<void>;
   render(request: HouseRequest): Projection;
@@ -58,7 +58,7 @@ export async function buildDesk(act: "letter" | "clock", context: BuildContext, 
       // families once so the first room can start preparing during the loader.
       const themes = request.homepage ? [request.dark] : [request.dark, !request.dark];
       for (const dark of themes) {
-        for (const progress of act === "letter" ? [0, .19, .30, .97, 1] : [0, .03, .2, .45, .75, .88, 1]) {
+        for (const progress of act === "letter" ? [0, .19, .30, .97, 1] : [0, .003, .018, .03, .06, .2, .45, .75, .88, 1]) {
           await slice();
           content.pose({ ...request, dark, progress });
           await renderer.compileAsync(scene, camera);
@@ -107,6 +107,9 @@ export async function buildNight(context: BuildContext, request: HouseRequest, s
       renderer.setPixelRatio(Math.min(frame.dpr, cap, Math.sqrt(2_050_000 / (frame.width * frame.height))));
       renderer.setSize(frame.width, frame.height, false);
       if (frame.album) {
+        // The lamp's camera-facing halo must not wash over the opaque cup as
+        // the reading camera moves above the desk.
+        room.shared.linenGlow.opacity *= 1 - frame.album.zoom;
         const { camera, scene } = room.shared;
         moveAlbumCamera(camera, frame.width, frame.height, frame.album.zoom);
         const printed = leaves.render(frame.album, frame.width / frame.height < .8);

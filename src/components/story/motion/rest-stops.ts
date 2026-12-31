@@ -22,7 +22,7 @@ type VirtualInput = { deltaX: number; deltaY: number; event: WheelEvent | TouchE
 const quiet=125, maxHold=960;
 
 /** One controller per Lenis. Supply absolute document offsets in ascending order. */
-export function createRestStops(lenis: Lenis, offsets: () => readonly number[]) {
+export function createRestStops(lenis: Lenis | undefined, offsets: () => readonly number[]) {
   const listeners=new AbortController();
   const passive={passive:true,capture:true,signal:listeners.signal};
   let previousWheel=-Infinity, previousDelta=0, wheelFrom=0;
@@ -39,7 +39,7 @@ export function createRestStops(lenis: Lenis, offsets: () => readonly number[]) 
 
   function yieldToNative() {
     cancel();
-    if(lenis.isScrolling==="smooth"&&!lenis.isStopped) {
+    if(lenis?.isScrolling==="smooth"&&!lenis.isStopped) {
       lenis.stop();
       lenis.start();
     }
@@ -62,7 +62,7 @@ export function createRestStops(lenis: Lenis, offsets: () => readonly number[]) 
       wheelFrom=y;
       wheelBypassed=false;
     }
-    if(deltaY<=0||lenis.isLocked||lenis.isStopped||wheelBypassed) return;
+    if(!lenis||deltaY<=0||lenis.isLocked||lenis.isStopped||wheelBypassed) return;
     if(held&&now-held.since>=maxHold) {
       held=undefined;
       wheelBypassed=true;
@@ -96,7 +96,7 @@ export function createRestStops(lenis: Lenis, offsets: () => readonly number[]) 
   },passive);
   window.addEventListener("touchcancel",()=>{ touch=undefined; },passive);
   window.addEventListener("scroll",()=>{
-    if(!touch||lenis.isScrolling==="smooth") return;
+    if(!touch||lenis?.isScrolling==="smooth") return;
     const y=window.scrollY, previous=touch.y;
     touch.y=y;
     const stop=nextStop(touch.from);

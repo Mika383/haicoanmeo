@@ -83,6 +83,7 @@ export function createLetterLayers(root: HTMLElement) {
       faces[0].style.setProperty("--letter-ink", "1");
       faces[0].style.setProperty("--letter-type-stretch", "1");
     }
+    leaves.parentElement!.style.opacity = String(between(value, .30, .32));
     const drift = Math.sin(value * 19) * 1.4;
     const arc = between(value, 0.04, 1);
     const exit = between(value, .92, .955);
@@ -91,7 +92,7 @@ export function createLetterLayers(root: HTMLElement) {
     windowPattern.style.transform = `translate(${sweep * .63}px, ${arc * 30}px) skewX(${arc * 7}deg) scale(${1 + arc * 220 / width}, ${1 + arc * 100 / height})`;
     const overCopy = between(value, 0.56, 0.66) * (1 - between(value, .96, 1));
     leaves.parentElement!.style.setProperty("--shadow-density", String((dark ? .25 : .31) - overCopy * .16));
-    hint.style.opacity = String(1 - between(value, 0.01, 0.08));
+    hint.style.opacity = String(between(value, .008, .03) * (1 - between(value, .05, .1)));
 
     let currentFace = 0;
     let cast = 0;
@@ -146,6 +147,7 @@ export function createLetterLayers(root: HTMLElement) {
       poseLetter(value);
     },
     dispose() {
+      leaves.parentElement!.style.removeProperty("opacity");
       typing.destroy();
       for (const node of [...faces, ...joints, pages, coverClip, shadow, leaves, leaves.parentElement!, windowPattern, hint]) node.removeAttribute("style");
       for (const face of faces) { face.inert = false; face.removeAttribute("data-profile-flat"); }

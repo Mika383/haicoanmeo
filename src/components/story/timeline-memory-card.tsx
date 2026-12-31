@@ -56,6 +56,7 @@ export const TimelineMemoryCard = memo(function TimelineMemoryCard({
           <span className="memory-card-title">{title}</span>
           <span className="memory-card-summary">{summary}</span>
         </span>
+        {album && !coverUrl && !preview && <span className="memory-pressed-flower" aria-hidden="true" />}
       </button>
     </li>
   );

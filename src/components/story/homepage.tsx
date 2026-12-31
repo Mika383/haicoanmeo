@@ -43,6 +43,8 @@ import { AlbumImage, AlbumPhotoPreview } from "./album-image";
 import { prepareAlbum } from "./album-preparation";
 import { mountHomepageHouse } from "./house/home";
 import "./house/home.css";
+import "./opening-scene/opening.css";
+import "./house/opening.css";
 import {
   CounterChapter,
   LetterChapter,
@@ -292,7 +294,7 @@ export function StoryHomepage({
       motion.current?.finishStartup();
       setAnnouncement(element.dataset.albumReady ?? null);
       setAlbumReady(true);
-    }, [() => house.ready("letter"), () => house.ready("clock")]);
+    }, [() => house.ready("opening"), () => house.ready("letter"), () => house.ready("clock")], () => house.prime());
     assets.current = preparation;
     queueMicrotask(() => {
       if (assets.current === preparation) setAnnouncement(element.dataset.albumLabel ?? null);
@@ -445,7 +447,6 @@ export function StoryHomepage({
     >
       <noscript dangerouslySetInnerHTML={{
         __html: `<style>
-          .story-app[data-motion-pending] .opening-blind,
           .story-app img[data-album-src] { display: none !important; }
           .story-app img[data-album-essential] { opacity: 1; }
           .story-app { --story-motif: var(--story-motif-source); --album-motif-visibility: 1; }

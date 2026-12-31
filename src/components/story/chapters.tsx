@@ -39,47 +39,6 @@ export function Photo({
   );
 }
 
-function Balcony() {
-  return (
-    <div className="balcony" aria-hidden="true">
-      <div className="balcony-window">
-        <div className="balcony-pane balcony-pane-left" />
-        <div className="balcony-pane balcony-pane-right" />
-      </div>
-      <div className="balcony-deck">
-        <div className="balcony-rail" />
-        <div className="balcony-sill" />
-        {["rose", "daisy", "coffee", "matcha", "lilac"].map((prop) =>
-          prop === "coffee" || prop === "matcha" ? (
-            <div
-              key={prop}
-              className={`balcony-prop balcony-drink drink-${prop}`}
-            >
-              <div className="drink-glass">
-                <i />
-                <i />
-                <i />
-              </div>
-            </div>
-          ) : (
-            <div key={prop} className={`balcony-prop mini-plant plant-${prop}`}>
-              <div className="plant-stems">
-                <i />
-                <i />
-                <i />
-                <b />
-                <b />
-                <b />
-              </div>
-              <div className="plant-pot" />
-            </div>
-          ),
-        )}
-      </div>
-    </div>
-  );
-}
-
 function welcomeWords(text: string) {
   return text.split(/(\s+)/u).map((part, index) =>
     /\S/u.test(part) ? (
@@ -115,78 +74,37 @@ export function OpeningChapter({
   const welcome = heading("welcome");
   const welcomeAccent = heading("welcomeAccent");
   return (
-    <div className="opening" id="welcome">
-      <div className="opening-stage">
+    <div className="os opening" id="welcome" data-opening>
+      <div className="os-stage" data-stage>
+        <div className="os-poster" aria-hidden="true" />
         {navbar}
-        <section className="hero chapter" aria-labelledby="welcome-title">
-          <Balcony />
-          <div className="hero-inner content-width">
-            <div className="welcome-copy">
-              <p className="eyebrow">
-                <span className="welcome-eyebrow">{t("welcomeEyebrow")}</span>
-              </p>
-              <h1
-                id="welcome-title"
-                tabIndex={-1}
-                aria-label={`${welcome} ${welcomeAccent}`}
-              >
-                <span className="welcome-title-rest" aria-hidden="true">
-                  {welcome}
-                  <br />
-                  <em>{welcomeAccent}</em>
-                </span>
-                <span className="welcome-title-motion" aria-hidden="true">
-                  {welcomeWords(welcome)}
-                  <br />
-                  <em>{welcomeWords(welcomeAccent)}</em>
-                </span>
-              </h1>
-              <p className="hero-byline">{names}</p>
-              <a className="button button-primary" href="#about-us">
-                {t("openAlbum")} <span aria-hidden="true">↓</span>
-              </a>
-            </div>
-            <figure className="cover-photo">
-              <div className="cover-frame">
-                <Photo photo={cover} width={500} height={750} />
-                {coverPreview && <AlbumPhotoPreview src={coverPreview} />}
-              </div>
-              <span className="cover-flourish" aria-hidden="true">
-                ✧
-              </span>
-              {cover?.alt && <figcaption>{cover.alt}</figcaption>}
-            </figure>
-          </div>
-        </section>
-        <div className="opening-blind">
-          <AlbumImage
-            phase="essential"
-            data-album-mirror="logo"
-            className="blind-logo"
-            src={logo}
-            alt="Hai Con Mèo"
-            width={560}
-            height={501}
-          />
-          <AlbumImage
-            phase="essential"
-            data-album-mirror="motif"
-            src={motif}
-            alt=""
-            hidden
-          />
-          <div className="blind-slats" aria-hidden="true" />
-          <div className="blind-control">
-            <span className="blind-cord" aria-hidden="true" />
-            <button className="button blind-pull" type="button">
-              {t("pullBlind")} <span aria-hidden="true">↑</span>
-            </button>
-            <p className="blind-hint">{t("pressOrScroll")}</p>
-            <span className="blind-preparation" aria-hidden="true">
-              {preparation}
-            </span>
-          </div>
+        <AlbumImage phase="essential" className="os-mark" data-opening-mark src={logo} alt="" width={560} height={501} />
+        <AlbumImage phase="essential" data-album-mirror="motif" src={motif} alt="" hidden />
+        <div className="os-pull" data-pull>
+          <button className="os-button os-pull-button" data-pull-button type="button">
+            {t("pullBlind")} <span aria-hidden="true">↑</span>
+          </button>
+          <p className="os-pull-hint">{t("pressOrScroll")}</p>
+          <span className="os-preparation" aria-hidden="true">{preparation}</span>
         </div>
+        <section className="os-welcome" data-welcome aria-labelledby="welcome-title">
+          <div className="os-copy welcome-copy">
+            <p className="os-eyebrow" data-eyebrow>{t("welcomeEyebrow")}</p>
+            <h1 id="welcome-title" tabIndex={-1} aria-label={`${welcome} ${welcomeAccent}`}>
+              <span className="os-title-rest" aria-hidden="true">{welcome}<br /><em>{welcomeAccent}</em></span>
+              <span className="os-title-motion" aria-hidden="true">{welcomeWords(welcome)}<br /><em>{welcomeWords(welcomeAccent)}</em></span>
+            </h1>
+            <p className="os-byline">{names}</p>
+            <a className="os-button os-album" data-album href="#about-us">{t("openAlbum")} <span aria-hidden="true">↓</span></a>
+          </div>
+          <figure className="os-cover cover-photo" data-cover>
+            <div className="os-print cover-frame">
+              <Photo photo={cover} width={500} height={750} />
+              {coverPreview && <AlbumPhotoPreview src={coverPreview} />}
+            </div>
+            {cover?.alt && <figcaption>{cover.alt}</figcaption>}
+          </figure>
+        </section>
       </div>
     </div>
   );

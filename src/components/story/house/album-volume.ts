@@ -34,7 +34,8 @@ export function mountAlbumVolume(root: HTMLElement, house: HomepageHouse, change
   let portrait = false, active = -1, wheelDirection = 1;
   let idle = 0, width = 0, height = 0, dark = false;
   let keep: HTMLElement[] = [];
-  let busy = false, generation = 0;
+  let busy = false, generation = 0, lastScroll = -Infinity, resumePrint = 0;
+  window.addEventListener("scroll", () => { lastScroll = performance.now(); }, { passive: true, signal: events.signal });
   const memoryPages = () => [...book.querySelectorAll<HTMLElement>("[data-memories] > li")];
   function refresh() {
     width = stage.clientWidth; height = stage.clientHeight;
@@ -52,9 +53,33 @@ export function mountAlbumVolume(root: HTMLElement, house: HomepageHouse, change
     const h = portrait ? Math.min(height * .88, width * .93 * 1.30) : Math.min(height * .88, width * .93 * .64);
     stage.style.setProperty("--leaf-height", `${Math.round(h)}px`);
     stage.style.setProperty("--leaf-width", `${Math.round(h * .767)}px`);
-    for (const page of [intro, ...memories, flower, ending]) if (!layer.has(page)) page.inert = true;
+    for (const [left, right] of sides) {
+      left.dataset.albumSide = "left"; right.dataset.albumSide = "right";
+    }
+    for (const page of [intro, ...memories, flower, ending]) {
+      if (!layer.has(page)) page.inert = true;
+      fitCopy(page);
+    }
     ++generation;
     return sides.length;
+  }
+  function fitCopy(page: HTMLElement) {
+    const summary = page.querySelector<HTMLElement>(".memory-card-summary, .ending-copy p");
+    if (!summary) return;
+    const body = summary.parentElement!;
+    const style = getComputedStyle(page);
+    const card = page.querySelector<HTMLElement>(".memory-card");
+    const photo = page.querySelector<HTMLElement>("[data-print-photo]");
+    const herb = page.querySelector<HTMLElement>(".memory-pressed-flower");
+    const gap = card ? parseFloat(getComputedStyle(card).rowGap) || 0 : 20;
+    const columns = card && getComputedStyle(card).display === "grid";
+    const imageHeight = photo && getComputedStyle(photo).display !== "none" ? photo.offsetHeight : 0;
+    const room = page.clientHeight - parseFloat(style.paddingTop) - parseFloat(style.paddingBottom)
+      - (columns ? 0 : imageHeight + (imageHeight ? gap : 0)) - (herb ? herb.offsetHeight + gap : 0);
+    const other = [...body.children].filter(child => child !== summary).reduce((total, child) => total + (child as HTMLElement).offsetHeight, 0);
+    const line = parseFloat(getComputedStyle(summary).lineHeight);
+    const lines = Math.max(1, Math.floor((room - other - line * .9 - 12) / line));
+    summary.style.setProperty("--summary-lines", String(lines));
   }
   const keyFor = (page: HTMLElement) => `${generation}/${Number(dark)}/${page.dataset.albumLeaf}/${revisions.get(page) ?? 0}`;
   function schedulePrint() {
@@ -67,11 +92,14 @@ export function mountAlbumVolume(root: HTMLElement, house: HomepageHouse, change
   }
   function printNext() {
     idle = 0;
+    if (performance.now() - lastScroll < 180) {
+      clearTimeout(resumePrint); resumePrint = window.setTimeout(schedulePrint, 190); return;
+    }
     const page = keep.find(item => photosReady(item) && !uploaded.has(keyFor(item)) && !printing.has(keyFor(item)));
     if (!page || events.signal.aborted) return;
     const key = keyFor(page);
     busy = true; printing.add(key);
-    void printer(page, dark).then(bitmap => {
+    void printer(page).then(bitmap => {
       if (bitmap && !events.signal.aborted && keep.includes(page) && key === keyFor(page)) {
         uploaded.add(key); house.print(bitmap, key); changed();
       } else bitmap?.close();
@@ -124,7 +152,7 @@ export function mountAlbumVolume(root: HTMLElement, house: HomepageHouse, change
     if (!(event.target instanceof HTMLImageElement)) return;
     updatePhoto(event.target);
     const page = event.target.closest<HTMLElement>(".album-leaf");
-    if (page) invalidate(page);
+    if (page) { fitCopy(page); invalidate(page); }
   }, { signal: events.signal });
   const mutation = new MutationObserver(records => {
     const changedPages = new Set<HTMLElement>();
@@ -133,7 +161,7 @@ export function mountAlbumVolume(root: HTMLElement, house: HomepageHouse, change
       const page = element?.closest<HTMLElement>(".album-leaf");
       if (page) changedPages.add(page);
     }
-    for (const page of changedPages) invalidate(page);
+    for (const page of changedPages) { fitCopy(page); invalidate(page); }
   });
   mutation.observe(book, { subtree: true, childList: true, characterData: true, attributes: true,
     attributeFilter: ["data-album-src", "src", "data-tall-print"] });
@@ -232,7 +260,7 @@ export function mountAlbumVolume(root: HTMLElement, house: HomepageHouse, change
     get active() { return active; },
     get flat() { return [...layer.keys()].some(page => page.hasAttribute("data-album-flat")); },
     dispose() {
-      events.abort(); mutation.disconnect(); disconnect(); cancelIdle(idle); rail.dispose();
+      events.abort(); clearTimeout(resumePrint); mutation.disconnect(); disconnect(); cancelIdle(idle); rail.dispose();
       house.retainPrints([]);
       for (const page of keep) page.removeAttribute("data-album-near");
       for (const page of [...layer.keys()]) hide(page);

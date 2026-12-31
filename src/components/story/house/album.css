@@ -3,7 +3,7 @@
   --album-muted: #614431;
   --album-cream: #f3e8cf;
   --album-tint: #66321709;
-  --album-paper: url("/story/closing/paper-light.webp");
+  --album-paper: url("/story/house/paper-right.webp");
   --album-tape: url("/story/closing/tape.webp");
   --leaf-width: min(92vw, 520px);
   --leaf-height: auto;
@@ -20,7 +20,7 @@
 .story-app .album-volume .album-leaf {
   box-sizing: border-box; position: relative; width: var(--leaf-width); height: var(--leaf-height);
   margin: 0 auto 18px; padding: clamp(19px, 8%, 46px); border-radius: 1px;
-  background: linear-gradient(107deg, transparent 56%, #552a1825), linear-gradient(var(--album-tint), var(--album-tint)), var(--album-paper) center / 100% 100%, var(--album-cream);
+  background: var(--album-paper) center / 100% 100%, var(--album-cream);
   color: var(--album-ink); text-align: left; isolation: isolate;
 }
 .story-app .album-volume[data-volume-motion] .album-leaf {
@@ -74,12 +74,12 @@
 .story-app .album-volume .memory-card-body { display: block; padding: 0; min-width: 0; }
 .story-app .album-volume .memory-card time { display: block; font-size: .86rem; margin-bottom: 7px; letter-spacing: .025em; }
 .story-app .album-volume .memory-card-title {
-  font: 600 clamp(1.55rem, 2.9vw, 2.85rem)/1.06 var(--display); letter-spacing: -.04em;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+  font: 600 clamp(1.55rem, 2.9vw, 2.85rem)/1.22 var(--display); letter-spacing: -.04em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; padding-block: .10em .16em; overflow: hidden; overflow-wrap: anywhere;
 }
 .story-app .album-volume .memory-card-summary, .story-app .album-volume .ending-copy p {
   font: 400 clamp(16px, 1.55vw, 22px)/1.45 var(--display); color: var(--album-muted);
-  margin: .6em 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+  margin: .6em 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: var(--summary-lines, 20); padding-bottom: .12em;
   overflow: hidden; overflow-wrap: anywhere;
 }
 .story-app .album-volume .memory-card-summary:empty { display: none; }
@@ -124,7 +124,7 @@
 @media (max-aspect-ratio: 4/5) {
   .story-app .album-volume .album-leaf { padding: 21px; }
   .story-app .album-volume .memory-card-title { font-size: clamp(1.45rem, 6.4vw, 2.1rem); }
-  .story-app .album-volume .memory-card-summary, .story-app .album-volume .ending-copy p { font-size: max(15px, 4vw); -webkit-line-clamp: 3; }
+  .story-app .album-volume .memory-card-summary, .story-app .album-volume .ending-copy p { font-size: max(15px, 4vw); -webkit-line-clamp: var(--summary-lines, 20); }
   .story-app .album-volume .ending { gap: 12px; }
   .story-app .album-volume[data-volume-motion] .timeline-controls { bottom: max(47px, 6vh); }
   .story-app .album-volume .thanks { background-image: url("/story/closing/dawn-portrait.webp"); }
@@ -143,3 +143,9 @@
 .story-app .album-volume [data-print-photo] img[data-album-failed] { color: var(--album-muted); }
 
 .story-app .album-volume .memory-card [data-print-photo]:has(.photo-placeholder) { display: none; }
+
+.story-app .album-volume .album-leaf[data-album-side="left"] { --album-paper: url("/story/house/paper-left.webp"); }
+.story-app .album-volume .memory-pressed-flower { display:block; align-self:flex-end; width:27%; aspect-ratio:.65; margin:12px 8% 0 0; rotate:13deg; background:url("/story/house/pressed-flower.svg") center / contain no-repeat; }
+.story-app[data-night-entrance] .album-entrance::after { content:none; }
+.story-app[data-night-entrance] .story-index-list a { font-size:0; gap:0; color:transparent; }
+.story-app[data-night-entrance] .story-index-list a:is(:hover,:focus-visible) { font-size:.73rem; color:#fff3e8; background:#30221f; padding-inline:7px; }

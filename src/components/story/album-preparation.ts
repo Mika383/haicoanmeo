@@ -37,6 +37,7 @@ export function prepareAlbum(
   onProgress: (preparation: Preparation) => void,
   onReady: () => void,
   extraTasks: EssentialTask[] = [],
+  settle: EssentialTask = async () => {},
 ) {
   const events = new AbortController();
   const { signal } = events;
@@ -289,8 +290,9 @@ export function prepareAlbum(
       .catch(() => {})
       .then(() => {
         complete += 1;
-        if (complete === essential.length) finish();
-        else publish();
+        if (complete === essential.length && !ready && !signal.aborted) {
+          void settle().catch(() => {}).then(finish);
+        } else publish();
       });
   }
 

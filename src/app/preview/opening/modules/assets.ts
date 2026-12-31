@@ -8,6 +8,7 @@ const modules = new Map<string,string>([
     .map((name): [string,string] => ["opening/"+name,story+"opening-scene/"+name]),
   ...["model.ts","textures.ts","camera.js","dusk-forest.ts","dusk-path.js"]
     .map((name): [string,string] => ["night-room/"+name,story+"night-room/"+name]),
+  ["house/texture-pool.ts",story+"house/texture-pool.ts"],
   ["motion/rest-stops.ts",story+"motion/rest-stops.ts"],
   ["motion/welcome-words.js",story+"motion/welcome-words.js"],
   ["fonts.css","src/app/fonts.css"],

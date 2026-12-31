@@ -1,12 +1,14 @@
+import { setupHouseOpening } from "../house/opening-home";
+import { createRestStops } from "./rest-stops";
 import gsap from "gsap";
 import { ScrollTrigger } from "gsap/ScrollTrigger";
 import Lenis from "lenis";
 import { mountAlbumVolume } from "../house/album-volume";
-import { albumTravel, flipScreens, journeyAnchor, readScreens, spreadAnchor } from "../house/journey";
+import { albumTravel, flipScreens, journeyAnchor, journeyRestStops, readScreens, spreadAnchor } from "../house/journey";
 import { setupClockScene } from "./clock";
 import { setupStoryIndex } from "./index-rail";
 import { setupLetterOpening } from "./letter";
-import { setupOpening, setupProfileReveals } from "./opening";
+import { setupProfileReveals } from "./opening";
 
 /** @param {ScrollRestoration} mode */
 export function setStoryScrollRestoration(mode) {
@@ -27,7 +29,7 @@ export function mountStoryMotion(root, house) {
   const reduce = matchMedia("(prefers-reduced-motion: reduce)");
   const getPages = () => [...book.querySelectorAll("[data-memories] > li")];
   let pages = getPages();
-  let bookTrigger, openingScene, volume, lenis, lenisFrame = 0;
+  let bookTrigger, openingScene, volume, lenis, stops, lenisFrame = 0;
   let memoryIndex = 0, landing, touch, mist;
   let volumeFrame = 0;
   let measuredWidth = innerWidth, measuredHeight = innerHeight, readingLeaf, resizeTimer;
@@ -40,6 +42,7 @@ export function mountStoryMotion(root, house) {
   function requestTick() { if (!lenisFrame) lenisFrame = requestAnimationFrame(tick); }
   function goToY(y, immediate = false, duration = .82) {
     if (root.hasAttribute("data-album-loading") || !Number.isFinite(y)) return;
+    stops?.cancel();
     if (immediate) openingScene?.syncPosition(y);
     if (lenis) {
       lenis.scrollTo(y, { immediate, duration });
@@ -140,7 +143,7 @@ export function mountStoryMotion(root, house) {
     const el = root.querySelector(".story-return-mist");
     const finish = () => {
       goToY(0, true);
-      const focus = root.querySelector(".opening-blind:not([hidden]) .blind-pull") ?? root.querySelector("#welcome-title");
+      const focus = root.querySelector("[data-pull-button]") ?? root.querySelector("#welcome-title");
       focus?.focus({ preventScroll: true });
     };
     if (!el || reduce.matches) { finish(); return; }
@@ -164,7 +167,7 @@ export function mountStoryMotion(root, house) {
     }
     if (target.id === "welcome" && link.closest("#thanks")) { returnToOpening(); return; }
     landing = target.querySelector("[tabindex='-1']") ?? undefined;
-    goToY(position, false, link.hasAttribute("data-turn") ? 1.4 : .82);
+    goToY(position, false, link.hasAttribute("data-turn") ? 1.4 : link.hasAttribute("data-album") ? 1.55 : .82);
   }, { signal });
   window.addEventListener("popstate", event => {
     mist?.cancel(); landing = undefined;
@@ -194,14 +197,16 @@ export function mountStoryMotion(root, house) {
     let letter, clock;
     if (conditions.wide && conditions.tall) {
       lenis = new Lenis({ autoRaf: false, syncTouch: false, smoothWheel: true,
-        virtualScroll: ({ event }) => {
+        virtualScroll: input => {
+          const { event } = input;
           if (root.hasAttribute("data-album-loading") || event.target instanceof Element && event.target.closest('[role="dialog"]')) return false;
-          requestTick(); return true;
+          requestTick(); return stops?.wheel(input) ?? true;
         },
       });
       lenis.on("scroll", ScrollTrigger.update);
     }
-    openingScene = conditions.tall ? setupOpening(root, gsap, ScrollTrigger, goToY) : undefined;
+    if (conditions.tall && house.available) stops = createRestStops(lenis, () => journeyRestStops(house.geometry));
+    openingScene = conditions.tall && house.available ? setupHouseOpening(root, gsap, house, goToY) : undefined;
     if (conditions.tall && house.available) {
       letter = setupLetterOpening(root, ScrollTrigger, house);
       clock = setupClockScene(root, ScrollTrigger, house);
@@ -229,6 +234,7 @@ export function mountStoryMotion(root, house) {
     }
     const cleanProfiles = letter ? undefined : setupProfileReveals(root, gsap);
     return () => {
+      stops?.dispose(); stops = undefined;
       openingScene?.cleanup(); openingScene = undefined;
       cleanProfiles?.(); letter?.cleanup(); clock?.cleanup();
       bookTrigger?.kill(); bookTrigger = undefined;

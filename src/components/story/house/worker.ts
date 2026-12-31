@@ -29,7 +29,14 @@ const buildMs: HouseStats["buildMs"] = {};
 let lastPaintMs = 0, preparationMs = 0;
 const started = performance.now();
 const reply = (message: HouseReply) => self.postMessage(message);
-const pause = (ms = 0) => new Promise<void>(resolve => setTimeout(resolve, ms));
+const turns: (() => void)[] = [];
+const channel = new MessageChannel();
+channel.port1.onmessage = () => turns.shift()?.();
+/** A bare yield skips the 4 ms floor that browsers put on nested timers. */
+const pause = (ms = 0) => new Promise<void>(resolve => {
+  if (ms) setTimeout(resolve, ms);
+  else { turns.push(resolve); channel.port2.postMessage(0); }
+});
 function fail(error: unknown) {
   if (failed || scope.signal.aborted) return;
   failed = true;
@@ -88,7 +95,7 @@ async function fence() {
   gl.flush();
   try {
     let status = gl.clientWaitSync(sync, 0, 0);
-    while (status === gl.TIMEOUT_EXPIRED) { await slice(); status = gl.clientWaitSync(sync, 0, 0); }
+    while (status === gl.TIMEOUT_EXPIRED) { await pause(1); await slice(); status = gl.clientWaitSync(sync, 0, 0); }
     if (status === gl.WAIT_FAILED || gl.isContextLost()) throw new Error("GPU fence failed");
   } finally { gl.deleteSync(sync); }
 }

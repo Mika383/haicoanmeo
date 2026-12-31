@@ -1,12 +1,14 @@
+import type { OpeningFrame } from "./renderer.worker";
 import type { OpeningSize, OpeningTheme } from "./path";
 
-type Paint = { progress: number; theme: OpeningTheme; elapsed: number; calls: number; programs: number };
-type Status = { type: string; reason?: string; gpu?: string; software?: boolean; warm?: number } & Partial<Paint>;
+type Paint = { progress: number; theme: OpeningTheme };
+type Status = { type: string; reason?: string } & Partial<Paint>;
 
 export function mountOpeningSurface(
   stage: HTMLElement,
   size: OpeningSize,
   theme: OpeningTheme,
+  logo: string,
   onStatus?: (status: Status) => void,
 ) {
   const canvas = document.createElement("canvas");
@@ -25,21 +27,17 @@ export function mountOpeningSurface(
   canvas.setAttribute("aria-hidden","true");
   stage.prepend(canvas);
   let progress = 0;
+  let sample={time:0,moving:false,tug:0,poster:false};
+  const payload=(): OpeningFrame=>({type:"frame",progress,width:size.width,height:size.height,dpr:1,theme,dark:theme==="dark",...sample});
   let busy = false;
   let ready = false;
   let dirty = true;
   let closed = false;
-  let low = false;
-  let slow = 0;
-  let sentAt = 0;
-  let currentlyActive = false;
-  let idleTimer = 0;
-  let deadline = window.setTimeout(() => fail("Worker preparation timed out"), 18000);
+  let deadline = window.setTimeout(() => fail("Worker preparation timed out"), 24000);
   function stop() {
     if (closed) return;
     closed = true;
     clearTimeout(deadline);
-    clearTimeout(idleTimer);
     worker.terminate();
     stage.removeAttribute("data-painted");
     canvas.remove();
@@ -52,9 +50,8 @@ export function mountOpeningSurface(
     if (!ready || !dirty || busy || closed) return;
     busy = true;
     dirty = false;
-    sentAt = performance.now();
     deadline = window.setTimeout(() => fail("Worker frame timed out"), 3000);
-    worker.postMessage({type:"frame",progress,size,theme,low});
+    worker.postMessage(payload());
   }
   worker.addEventListener("error", event => {
     event.preventDefault();
@@ -75,8 +72,6 @@ export function mountOpeningSurface(
     if (data.type === "painted") {
       clearTimeout(deadline);
       busy = false;
-      slow = performance.now()-sentAt > 38 && dirty ? slow+1 : Math.max(0,slow-1);
-      low ||= slow >= 3;
       if (data.theme === theme && Math.abs((data.progress ?? 0)-progress) < .045) {
         stage.setAttribute("data-painted","");
       }
@@ -85,28 +80,18 @@ export function mountOpeningSurface(
   });
   try {
     const surface = canvas.transferControlToOffscreen();
-    worker.postMessage({type:"start",canvas:surface,size,theme,logo:"/story/opening/mark.webp"},[surface]);
+    worker.postMessage({type:"start",canvas:surface,first:payload(),logo},[surface]);
   } catch (error) {
     fail(String(error));
   }
   return {
-    frame(next: number, dimensions: OpeningSize, palette: OpeningTheme) {
-      if (closed || (next === progress && dimensions === size && palette === theme)) return;
+    frame(next: number, dimensions: OpeningSize, palette: OpeningTheme, state: typeof sample) {
+      if (closed||(next===progress&&dimensions===size&&palette===theme&&sample.time===state.time&&sample.moving===state.moving&&sample.tug===state.tug&&sample.poster===state.poster)) return;
       if (palette !== theme) stage.removeAttribute("data-painted");
-      if (!ready && !closed && next !== progress) {
-        if (!currentlyActive) {
-          worker.postMessage({type:"priority",active:true});
-          currentlyActive = true;
-        }
-        clearTimeout(idleTimer);
-        idleTimer = window.setTimeout(() => {
-          currentlyActive = false;
-          worker.postMessage({type:"priority",active:false});
-        },210);
-      }
       progress = next;
       size = dimensions;
       theme = palette;
+      sample = state;
       dirty = true;
       submit();
     },

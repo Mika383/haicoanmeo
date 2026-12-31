@@ -32,16 +32,15 @@ export function previewDocument(url: URL) {
   return `<!doctype html>
 <html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="robots" content="noindex"><title>Cảnh mở đầu · Hai Con Mèo</title>
+<link rel="preload" as="image" href="/story/opening/closed-wide-${theme}.webp" media="(min-width:700px)">
+<link rel="preload" as="image" href="/story/opening/closed-tall-${theme}.webp" media="(max-width:699px)">
 <link rel="stylesheet" href="${asset}/fonts.css"><link rel="stylesheet" href="${asset}/opening/opening.css">
 <script src="${asset}/gsap.js" defer></script></head>
 <body><main class="os" data-opening data-theme="${theme}" ${extended ? "data-long" : ""}>
 <div class="os-stage" data-stage>
-  <div class="os-background" aria-hidden="true">
-    <div class="os-still os-balcony"></div><div class="os-still os-wood"></div><div class="os-still os-blind"></div>
-  </div>
-  <div class="os-desk-light" aria-hidden="true"><span class="os-desk-window"></span><span class="os-desk-leaves"></span></div>
+  <img class="os-mark" data-opening-mark src="/story/opening/mark.webp" alt="Hai Con Mèo · Hân và Hải" width="375" height="335">
+  <div class="os-poster" aria-hidden="true"></div>
   <div class="os-pull" data-pull>
-    <span class="os-cord" aria-hidden="true"></span>
     <a href="#welcome-title" role="button" class="os-button os-pull-button" data-pull-button>Kéo rèm lên <span aria-hidden="true">↑</span></a>
     <p>Nhấn hoặc cuộn xuống</p>
   </div>
@@ -56,7 +55,6 @@ export function previewDocument(url: URL) {
       <a href="#about-us" class="os-button os-album" data-album>Mở album <span aria-hidden="true">↓</span></a>
     </div>
     <figure class="os-cover cover-photo" data-cover data-edit-image="cover">
-      <div class="os-clip" aria-hidden="true"></div>
       <div class="os-print cover-frame">${data.cover ? `<img src="${data.cover.url}" alt="${escaped(data.cover.alt)}" decoding="async" fetchpriority="low">` :
         '<span class="os-blank" role="img" aria-label="Chưa có ảnh bìa">Chưa có ảnh bìa</span>'}</div>
       ${data.cover ? `<figcaption>${escaped(data.cover.alt)}</figcaption>` : ""}

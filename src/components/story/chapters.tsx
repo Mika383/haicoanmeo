@@ -212,9 +212,9 @@ function ProfileChapter({
   const t = useTranslations("story");
   const id = first ? "han-title" : "hai-title";
   const photo = <Photo photo={person.portrait} width={800} height={1120} phase={background ? "background" : "essential"} />;
-  const media = own ? <div className="profile-portrait-media" data-profile-portrait>
+  const media = <div className="profile-portrait-media" data-profile-portrait>
     {photo}{preview && <AlbumPhotoPreview src={preview} />}
-  </div> : photo;
+  </div>;
   const image = (
     <figure className={`portrait ${first ? "portrait-han" : "portrait-hai"}`}>
       <button
@@ -297,27 +297,17 @@ export function LetterChapter({
       aria-labelledby="about-us-title"
     >
       <div className="letter-stage">
-        <div className="letter-object">
-          <div className="envelope-back" aria-hidden="true" />
-          <div className="letter-sheet" aria-hidden="true">
-            <p>{names}</p>
-          </div>
-          <div className="envelope-pocket" aria-hidden="true" />
-          <div className="envelope-flap" aria-hidden="true">
-            <div className="envelope-flap-face" />
-          </div>
-          <div className="envelope-seal" aria-hidden="true">
-            <img src={logo} width={52} height={43} loading="lazy" alt="" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
-          </div>
-        </div>
+        <div className="letter-desk" aria-hidden="true"><div className="letter-poster" /></div>
         <p className="letter-hint" aria-hidden="true">
           {t("clickToUnseal")} <span>↓</span>
         </p>
         <div className="letter-pages">
+          <div className="letter-fold-shadow" aria-hidden="true" />
           <div className="letter-paper-run">
-            <div className="letter-face letter-cover">
-              <p>{names}</p>
-            </div>
+            <div className="letter-cover-clip"><div className="letter-face letter-cover">
+              <p className="letter-names">{names}</p>
+              <span className="sr-only" data-letter-logo={logo} />
+            </div></div>
             <div className="letter-joint">
               <div className="letter-face letter-title-panel">
                 <div className="content-width">
@@ -327,7 +317,8 @@ export function LetterChapter({
                   </h2>
                 </div>
               </div>
-              <div className="letter-joint">
+            </div>
+            <div className="letter-joint">
                 <ProfileChapter
                   person={one}
                   first
@@ -337,7 +328,8 @@ export function LetterChapter({
                   preview={ownerSlot === "FIRST" ? portraitPreview : undefined}
                   open={() => onProfile(one)}
                 />
-                <div className="letter-joint">
+            </div>
+            <div className="letter-joint">
                   <ProfileChapter
                     person={two}
                     first={false}
@@ -347,14 +339,10 @@ export function LetterChapter({
                     preview={ownerSlot === "SECOND" ? portraitPreview : undefined}
                     open={() => onProfile(two)}
                   />
-                </div>
-              </div>
             </div>
           </div>
         </div>
-        <p className="letter-next-hint" aria-hidden="true" hidden>
-          {t("nextFold")} <span>↓</span>
-        </p>
+        <div className="letter-window" aria-hidden="true"><div className="window-pattern" /><div className="letter-foliage" /></div>
       </div>
     </section>
   );
@@ -374,47 +362,14 @@ export function CounterChapter({
   const t = useTranslations("story");
   return (
     <div className="time-stage">
-      <div className="clock-scene" aria-hidden="true" hidden>
-        <div className="clock-room">
-          <div className="clock-art">
-            <div className="clock-orbit clock-orbit-outer" />
-            <div className="clock-orbit clock-orbit-inner" />
-            <div className="clock-shadow" />
-            <div className="keepsake-clock">
-              <div className="clock-crown" />
-              <div className="clock-shell">
-                <div className="clock-shell-paint" />
-                <div className="clock-dial">
-                  <div className="clock-dial-paint" />
-                  <div className="clock-ticks" />
-                  <span className="clock-number clock-twelve">12</span>
-                  <span className="clock-number clock-three">3</span>
-                  <span className="clock-number clock-six">6</span>
-                  <span className="clock-number clock-nine">9</span>
-                  <i className="clock-hand clock-hour" />
-                  <i className="clock-hand clock-minute" />
-                  <i className="clock-hand clock-second" />
-                  <i className="clock-hub" />
-                  <div className="clock-glass" />
-                </div>
-              </div>
-            </div>
-          </div>
-          <p className="clock-hint">
-            {t("rewind")} <span>↓</span>
-          </p>
-        </div>
-      </div>
+      <div className="clock-static-poster" aria-hidden="true" />
+      <div className="clock-atmosphere" aria-hidden="true" />
       <section
-        className="counter chapter"
+        className="counter chapter clock-counter"
+        data-dusk-clock
         id="counter"
         aria-labelledby="counter-title"
       >
-        <div className="drift-layer" aria-hidden="true">
-          {["♡", "✧", "♡", "✶", "✧", "♡", "✧"].map((mark, index) => (
-            <span key={index}>{mark}</span>
-          ))}
-        </div>
         <div className="counter-inner content-width">
           <h2 id="counter-title">
             {heading("counter")}
@@ -424,7 +379,7 @@ export function CounterChapter({
           <div className="polaroids">
             {polaroids.map((photo, index) => (
               <figure className={`polaroid polaroid-${index + 1}`} key={index}>
-                <div className="polaroid-image">
+                <span className="clock-peg" aria-hidden="true" /><div className="polaroid-image">
                   <Photo photo={photo} width={640} height={470} />
                   {previews?.[index] && <AlbumPhotoPreview src={previews[index]} />}
                 </div>
@@ -440,6 +395,7 @@ export function CounterChapter({
           </div>
         </div>
       </section>
+      <div className="house-dusk-poster" aria-hidden="true" />
     </div>
   );
 }

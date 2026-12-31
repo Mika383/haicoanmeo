@@ -41,6 +41,8 @@ import {
 import { AlbumRoom } from "./album-room";
 import { AlbumImage, AlbumPhotoPreview } from "./album-image";
 import { prepareAlbum } from "./album-preparation";
+import { mountHomepageHouse } from "./house/home";
+import "./house/home.css";
 import {
   CounterChapter,
   LetterChapter,
@@ -123,6 +125,8 @@ type Props = {
   people: ProfileCard[];
   timeline: TimelinePage;
   navbar: ReactNode;
+  memoryDetails?: MemoryDetail[];
+  liveDate?: boolean;
   editorOwner?: Pick<HomeTextRevision, "version" | "counterPublic"> & {
     id: string;
     profile: OwnerProfile;
@@ -137,6 +141,8 @@ export function StoryHomepage({
   people: ownerPeople,
   timeline,
   navbar,
+  memoryDetails,
+  liveDate = true,
   editorOwner,
 }: Props) {
   const t = useTranslations("story");
@@ -271,6 +277,7 @@ export function StoryHomepage({
   useLayoutEffect(() => {
     if (!root.current) return;
     const element = root.current;
+    const house = mountHomepageHouse(element);
     presentLoading?.({ label: null });
     const preparation = prepareAlbum(element, (progress) => {
       setPreparation(progress?.curtain ? progress.percent : null);
@@ -285,19 +292,20 @@ export function StoryHomepage({
       motion.current?.finishStartup();
       setAnnouncement(element.dataset.albumReady ?? null);
       setAlbumReady(true);
-    });
+    }, [() => house.ready("letter"), () => house.ready("clock")]);
     assets.current = preparation;
     queueMicrotask(() => {
       if (assets.current === preparation) setAnnouncement(element.dataset.albumLabel ?? null);
     });
     element.removeAttribute("data-motion-pending");
-    const mounted = mountStoryMotion(element);
+    const mounted = mountStoryMotion(element, house);
     motion.current = mounted;
     return () => {
       preparation.destroy();
       assets.current = null;
       presentLoading?.(null);
       mounted.destroy();
+      house.dispose();
       motion.current = null;
       detailRequest.current?.abort();
     };
@@ -315,12 +323,13 @@ export function StoryHomepage({
   }, [editorOwnerId, albumReady]);
 
   useEffect(() => {
+    if (!liveDate) return;
     const ticker = window.setInterval(
       () => setDisplayDate(localCalendarDate()),
       60_000,
     );
     return () => window.clearInterval(ticker);
-  }, []);
+  }, [liveDate]);
 
   useEffect(() => {
     motion.current?.updateMemories();
@@ -378,7 +387,7 @@ export function StoryHomepage({
     setPhotoIndex(0);
     setDetailError(false);
     setMemoryTitle(title);
-    const projected = memoryView?.detail(id);
+    const projected = memoryView?.detail(id) ?? memoryDetails?.find(item => item.id === id);
     if (projected) {
       setMemory(projected);
       return;
@@ -475,6 +484,14 @@ export function StoryHomepage({
           </ol>
         </nav>
       </aside>
+      <div className="house-host" aria-hidden="true" data-dusk-stage>
+        <div className="house-poster" />
+        <div className="house-seam-leaves" />
+        <div data-dusk-surface />
+        <div data-dusk-veil />
+        <div data-dusk-glyphs />
+        <div data-dusk-fallback-stars><b /></div>
+      </div>
       <main id="story-main">
         <OpeningChapter
           heading={heading}

@@ -2,15 +2,15 @@ import { duskScrollScreens, ease, duskPose } from "./dusk-path.js";
 import { connectNightRoom } from "./client.js";
 
 const lightColors = [
-  [0, ["#ffdce8", "#ffdce8", "#ffdce8"]],
-  [0.15, ["#d99abe", "#f6aaad", "#ffd0ad"]],
+  [0, ["#ddacc2", "#f3b8b4", "#ffd4ad"]],
+  [0.15, ["#cc93b0", "#eea5aa", "#ffcbab"]],
   [0.26, ["#73608f", "#ca789b", "#ffb18c"]],
   [0.38, ["#232b55", "#705280", "#d88387"]],
   [0.53, ["#151e3e", "#2c4161", "#60526b"]],
 ];
 const darkColors = [
-  [0, ["#482a3c", "#482a3c", "#482a3c"]],
-  [0.13, ["#392941", "#654054", "#a76368"]],
+  [0, ["#1d294d", "#393852", "#714953"]],
+  [0.13, ["#222850", "#4a3b57", "#9b5c65"]],
   [0.25, ["#232747", "#573a59", "#c07a73"]],
   [0.39, ["#171f40", "#35395d", "#79546b"]],
   [0.49, ["#151e3e", "#2c4161", "#60526b"]],
@@ -75,7 +75,7 @@ function shadeAt(palette, progress, index) {
   return `color-mix(in oklab, ${following[index]} ${(value * 100).toFixed(2)}%, ${previous[index]})`;
 }
 
-export function createDuskTransition(stage, { logo, onPaint = () => {}, onFallback = () => {}, forceFallback = false }) {
+export function createDuskTransition(stage, { logo, onPaint = () => {}, onFallback = () => {}, forceFallback = false, shared = false }) {
   const surface = stage.querySelector("[data-dusk-surface]");
   const glyphs = stage.querySelector("[data-dusk-glyphs]");
   const reduced = matchMedia("(prefers-reduced-motion: reduce), (height < 590px)");
@@ -186,7 +186,7 @@ export function createDuskTransition(stage, { logo, onPaint = () => {}, onFallba
     }
     measure();
     if (!size) return;
-    if (!room && !failed) openRoom();
+    if (!shared && !room && !failed) openRoom();
     render(Number.isFinite(requested) ? requested : -1);
   }
 
@@ -208,6 +208,7 @@ export function createDuskTransition(stage, { logo, onPaint = () => {}, onFallba
   refresh();
 
   return {
+    painted(progress) { displayed = progress; ready = true; stage.setAttribute("data-dusk-painted", ""); drawOverlay(requested); },
     render,
     refresh,
     visibility,

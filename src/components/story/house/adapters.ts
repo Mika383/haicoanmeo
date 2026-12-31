@@ -92,7 +92,11 @@ export async function buildNight(context: BuildContext, request: HouseRequest, s
       base();
       room.invalidate();
       room.resize({ ...frame, mobile: frame.width < 600 });
-      if (frame.low) { renderer.setPixelRatio(Math.min(frame.dpr, frame.width < 600 ? .8 : .95)); renderer.setSize(frame.width, frame.height, false); }
+      // Closing warm-up shares this device and may leave its private 64px size.
+      // Reassert presentation dimensions even when room.resize's own cache matches.
+      const cap = frame.low ? (frame.width < 600 ? .8 : .95) : (frame.width < 600 ? 1.75 : 1.5);
+      renderer.setPixelRatio(Math.min(frame.dpr, cap, Math.sqrt(2_050_000 / (frame.width * frame.height))));
+      renderer.setSize(frame.width, frame.height, false);
       room.render(frame.progress);
       return { pageBounds: room.pageBounds() };
     },

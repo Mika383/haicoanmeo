@@ -17,7 +17,7 @@ export function setStoryScrollRestoration(mode) {
   ScrollTrigger.clearScrollMemory(mode);
 }
 
-export function mountStoryMotion(root) {
+export function mountStoryMotion(root, house) {
   gsap.registerPlugin(ScrollTrigger);
 
   const events = new AbortController();
@@ -194,12 +194,24 @@ export function mountStoryMotion(root) {
       const target = root.querySelector(link.hash);
       if (!target) return;
       event.preventDefault();
+      if (location.hash !== link.hash) {
+        history.replaceState({ ...history.state, storyY: window.scrollY }, "", location.href);
+        history.pushState({ ...history.state, storyY: chapterPosition(target) }, "", link.hash);
+      }
       if (target === ending && bookTrigger)
         goToY(bookTrigger.end - 2, false, 1.7);
       else goToY(chapterPosition(target));
     },
     { signal },
   );
+
+  window.addEventListener("popstate", (event) => {
+    const target = document.getElementById(location.hash.slice(1) || "welcome");
+    const y = event.state?.storyY;
+    if (Number.isFinite(y)) goToY(y, true);
+    else if (target && root.contains(target)) goToY(chapterPosition(target), true);
+    house?.sync();
+  }, {signal});
 
   const motion = gsap.matchMedia(root);
   motion.add(
@@ -238,19 +250,19 @@ export function mountStoryMotion(root) {
         ? setupOpening(root, gsap, ScrollTrigger, goToY)
         : undefined;
       letterScene = conditions.tall
-        ? setupLetterOpening(root, gsap, ScrollTrigger, Boolean(lenis), stagePaint)
+        ? setupLetterOpening(root, ScrollTrigger, house)
         : undefined;
       const cleanProfiles = letterScene
         ? undefined
         : setupProfileReveals(root, gsap);
-      clockScene = setupClockScene(root, gsap, ScrollTrigger, stagePaint);
-      if (conditions.tall) {
+      clockScene = conditions.tall ? setupClockScene(root, ScrollTrigger, house) : undefined;
+      if (conditions.tall && house?.available) {
         book.classList.add("cinematic");
         book.classList.toggle("desktop-story", desktopTimeline);
         syncHint();
         paper.inert = true;
         ending.inert = true;
-        album = setupAlbumEntrance(gsap, stage, paper, timelinePage);
+        album = setupAlbumEntrance(gsap, stage, paper, timelinePage, house);
         pageCurl = createPageCurl(stage, paper, timelinePage, viewport, ribbon);
         let distance = 0;
         let entrance = 0;
@@ -280,15 +292,12 @@ export function mountStoryMotion(root) {
         }
         measure();
         function renderEntrance(trigger, refresh = false) {
-          const next = clamp(
-            (trigger.progress * bookTravel.total) / bookTravel.intro,
-            0,
-            1,
-          );
+          house.measure({roomStart: trigger.start, roomEnd: trigger.start + bookTravel.intro * album.roomFraction, albumEnd: trigger.start + bookTravel.intro});
+          const next = house.position.album;
           if (refresh) album.refresh(next);
           else if (next !== entrance) album.render(next);
           entrance = next;
-          paper.inert = entrance < 1 || turn > 0;
+          paper.inert = entrance < 1 || turn > 0 || paper.hasAttribute("data-house-page-waiting");
         }
         function renderBook(refresh = false) {
           const position = playhead.progress * bookTravel.total;
@@ -314,7 +323,8 @@ export function mountStoryMotion(root) {
             pageCurl.render(easeTurn(nextTurn));
           pageCurl.prepare((nextTurn === 0 && position >= bookTravel.intro + bookTravel.slide) || nextTurn === 1);
           turn = nextTurn;
-          paper.inert = entrance < 1 || turn > 0;
+          book.toggleAttribute("data-book-turning", turn > 0);
+          paper.inert = entrance < 1 || turn > 0 || paper.hasAttribute("data-house-page-waiting");
           ending.inert = turn < 0.94;
         }
         const animation = gsap.to(playhead, {
@@ -362,6 +372,7 @@ export function mountStoryMotion(root) {
         paper.inert = false;
         ending.inert = false;
         book.classList.remove("cinematic", "desktop-story");
+        book.removeAttribute("data-book-turning");
         syncHint();
       };
     },
@@ -374,6 +385,7 @@ export function mountStoryMotion(root) {
     goToY,
   );
   const drift = setupDrift(root, reduce, signal);
+  root.addEventListener("house:fallback", () => motion.revert(), { signal });
   const initialFrame = requestAnimationFrame(() => {
     drawRibbon();
     ScrollTrigger.refresh();
@@ -400,6 +412,9 @@ export function mountStoryMotion(root) {
     finishStartup() {
       ScrollTrigger.refresh();
       lenis?.resize();
+      const restoredY = Number(root.dataset.albumRestoreY);
+      delete root.dataset.albumRestoreY;
+      if (restoredY > 0) { goToY(restoredY, true); settleScrubbedScenes(); house?.sync(); return; }
       const chapter = document.getElementById(window.location.hash.slice(1));
       if (chapter && root.contains(chapter)) {
         goToY(chapterPosition(chapter), true);
@@ -506,157 +521,17 @@ export function mountStoryMotion(root) {
   };
 }
 
-function stagePaint(ScrollTrigger, trigger, groups) {
-  const scope = new AbortController();
-  const active = new Set();
-
-  function update() {
-    const y = window.scrollY;
-    const height = window.innerHeight;
-    if (!height || trigger.end <= trigger.start) return;
-    for (const group of groups) {
-      const wasActive = active.has(group);
-      // Keep nearby layers through small reversals at the entry or exit boundary.
-      const margin = wasActive ? height * 0.5 : 0;
-      const end = trigger.start + (trigger.end - trigger.start) * group.end;
-      const within =
-        y >= trigger.start - height * group.lead - margin &&
-        y <= end + height * group.tail + margin;
-      if (within === wasActive) continue;
-      if (within) active.add(group);
-      else active.delete(group);
-      group.setActive(within);
-    }
-  }
-
-  window.addEventListener("scroll", update, {
-    passive: true,
-    signal: scope.signal,
-  });
-  ScrollTrigger.addEventListener("refresh", update);
-  update();
-
-  return () => {
-    scope.abort();
-    ScrollTrigger.removeEventListener("refresh", update);
-    for (const group of active) group.setActive(false);
-    active.clear();
-  };
-}
-
 function setupDrift(root, reduce, signal) {
-  const layer = root.querySelector(".drift-layer");
   const toggle = root.querySelector("[data-motion-toggle]");
-  const seeds = [
-    [0.08, 0.2, -30, 24],
-    [0.94, 0.13, 32, 22],
-    [0.05, 0.63, -29, -22],
-    [0.95, 0.71, 35, -24],
-    [0.18, 0.88, 30, 24],
-    [0.87, 0.49, -26, 23],
-    [0.82, 0.29, 22, -28],
-  ];
-  const items = [...layer.children].map((element, index) => ({
-    element,
-    seed: seeds[index],
-    x: null,
-    y: null,
-    vx: seeds[index][2],
-    vy: seeds[index][3],
-  }));
   let paused = false;
-  let visible = false;
-  let recent = 0;
-  let frame = 0;
-  let bounds;
-
-  function fit() {
-    const rect = layer.getBoundingClientRect();
-    const minimumY = clamp(-rect.top, 0, rect.height);
-    bounds = {
-      x: Math.max(0, rect.width - 28),
-      min: minimumY,
-      max: clamp(
-        window.innerHeight - rect.top - 28,
-        minimumY,
-        Math.max(minimumY, rect.height - 28),
-      ),
-    };
-    for (const item of items) {
-      item.x = clamp(item.x ?? bounds.x * item.seed[0], 0, bounds.x);
-      item.y = clamp(
-        item.y ?? bounds.min + (bounds.max - bounds.min) * item.seed[1],
-        bounds.min,
-        bounds.max,
-      );
-      item.element.style.transform = `translate3d(${item.x}px,${item.y}px,0)`;
-    }
-  }
-  function frameTick(time) {
-    const delta = recent ? Math.min((time - recent) / 1000, 0.045) : 0;
-    recent = time;
-    for (const item of items) {
-      item.x += item.vx * delta;
-      item.y += item.vy * delta;
-      if (item.x < 0 || item.x > bounds.x) item.vx *= -1;
-      if (item.y < bounds.min || item.y > bounds.max) item.vy *= -1;
-      item.x = clamp(item.x, 0, bounds.x);
-      item.y = clamp(item.y, bounds.min, bounds.max);
-      item.element.style.transform = `translate3d(${item.x}px,${item.y}px,0)`;
-    }
-    frame = requestAnimationFrame(frameTick);
-  }
   function sync() {
+    root.toggleAttribute("data-background-paused", paused || reduce.matches);
     toggle.disabled = reduce.matches;
-    toggle.textContent =
-      paused || reduce.matches ? root.dataset.playLabel : root.dataset.pauseLabel;
-    if (visible && !paused && !reduce.matches && !document.hidden) {
-      if (!frame) frame = requestAnimationFrame(frameTick);
-    } else {
-      cancelAnimationFrame(frame);
-      frame = 0;
-      recent = 0;
-    }
+    toggle.setAttribute("aria-pressed", String(paused));
+    toggle.textContent = paused || reduce.matches ? root.dataset.playLabel : root.dataset.pauseLabel;
   }
-  const observer = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting;
-    if (visible) {
-      fit();
-      layer.classList.add("is-ready");
-    }
-    sync();
-  });
-  observer.observe(layer);
-  window.addEventListener(
-    "scroll",
-    () => {
-      if (visible) fit();
-    },
-    { passive: true, signal },
-  );
-  window.addEventListener(
-    "resize",
-    () => {
-      if (visible) fit();
-    },
-    { passive: true, signal },
-  );
-  document.addEventListener("visibilitychange", sync, { signal });
-  reduce.addEventListener("change", sync, { signal });
-  toggle.addEventListener(
-    "click",
-    () => {
-      paused = !paused;
-      sync();
-    },
-    { signal },
-  );
+  toggle.addEventListener("click", () => { paused = !paused; sync(); }, {signal});
+  reduce.addEventListener("change", sync, {signal});
   sync();
-  return {
-    sync,
-    destroy() {
-      observer.disconnect();
-      cancelAnimationFrame(frame);
-    },
-  };
+  return { sync, destroy() { root.removeAttribute("data-background-paused"); } };
 }

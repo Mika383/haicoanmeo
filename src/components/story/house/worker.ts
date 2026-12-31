@@ -13,6 +13,8 @@ let pending: { request: HouseRequest; revision: number } | undefined;
 let current: HouseRequest;
 let preferred: HouseAct = "letter";
 let scrolling = false, hidden = false, failed = false, warming = false;
+let scrollStarted = 0;
+let optionalWork = false;
 let captureShared: (() => () => void) | undefined;
 let nightBuild: Awaited<ReturnType<typeof buildNight>> | undefined;
 let stamp: ImageBitmap | null = null;
@@ -62,7 +64,9 @@ async function slice() {
   await pause();
   scope.signal.throwIfAborted();
   paintPending();
-  while (hidden || scrolling) {
+  const defer = () => scrolling && (performance.now() - scrollStarted < 400 ||
+    (optionalWork && adapterKey(preferred) !== "closing" && (!pending || adapterKey(pending.request.act) !== "closing")));
+  while (hidden || defer()) {
     await pause(hidden ? 80 : 24);
     scope.signal.throwIfAborted();
     paintPending();
@@ -109,6 +113,7 @@ async function prepare() {
       .find(act => !adapters.has(act))!;
     if (key === "closing" && !adapters.has("night")) key = "night";
     if (key === "clock" && !adapters.has("letter")) key = "letter";
+    optionalWork = key === "closing";
     const start = performance.now();
     const assetVersion = logoRevision;
     const device = key === "closing" ? adapters.get("night")!.device : createDevice(renderer);
@@ -124,6 +129,7 @@ async function prepare() {
     } else if (key === "closing") adapter = await nightBuild!.buildClosing();
     else adapter = await buildDesk(key, context, stamp);
     await adapter.warm(initial);
+    optionalWork = false;
     if (assetVersion !== logoRevision) {
       const applyVersion = logoRevision;
       await adapter.logo?.(stamp, () => applyVersion === logoRevision);
@@ -134,7 +140,12 @@ async function prepare() {
     if (key === "closing" && print) { adapter.print?.(print); print = undefined; }
     buildMs[key] = performance.now() - start;
     if (key === "closing") buildMs.desk = buildMs.curl = buildMs[key];
-    if (adapters.size === 4) { await warmTransitions(); preparationMs = performance.now() - started; }
+    if (adapters.size === 4) {
+      optionalWork = true;
+      await warmTransitions();
+      optionalWork = false;
+      preparationMs = performance.now() - started;
+    }
     reply({ type: "progress", value: readyActs().length / acts.length, ready: readyActs(), stats: stats() });
     paintPending();
   }
@@ -169,7 +180,10 @@ self.onmessage = ({ data }: MessageEvent<HouseMessage>) => {
       if (hidden || !adapters.has(adapterKey(data.request.act))) reply({ type: "waiting", act: data.request.act, revision: data.revision });
       paintPending();
     } else if (data.type === "prefer") preferred = data.act;
-    else if (data.type === "priority") { scrolling = data.scrolling; hidden = data.hidden; paintPending(); }
+    else if (data.type === "priority") {
+      if (data.scrolling && !scrolling) scrollStarted = performance.now();
+      scrolling = data.scrolling; hidden = data.hidden; paintPending();
+    }
     else if (data.type === "logo") { logoUrl = data.url; if (renderer) void logo(data.url).catch(fail); }
     else if (data.type === "print") {
       const entry = adapters.get("closing");

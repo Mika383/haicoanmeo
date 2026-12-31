@@ -12,7 +12,7 @@ const assets = new Map<string, string>([
   ["house/desk-objects.js", "src/components/story/house/desk-objects.ts"],
   ["house/texture-pool.js", "src/components/story/house/texture-pool.ts"],
   ["clock-scene/timing.js", "src/components/story/clock-scene/timing.ts"],
-  ...typescript(clock, ["client", "desk-objects", "lamp", "prints", "room", "scene", "timing", "watch", "worker"], "clock"),
+  ...typescript(clock, ["client", "counter", "desk-objects", "lamp", "prints", "room", "scene", "timing", "watch", "worker"], "clock"),
   ...typescript(room, ["model", "textures"], "night-room"),
   ["night-room/camera.js", room + "camera.js"],
   ["night-room/dusk-path.js", room + "dusk-path.js"],

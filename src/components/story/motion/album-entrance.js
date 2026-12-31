@@ -5,10 +5,9 @@ const read = 3.44;
 const range = (value) => Math.max(0, Math.min(1, value));
 const ease = (value) => (1 - Math.cos(Math.PI * range(value))) / 2;
 
-export function setupAlbumEntrance(gsap, stage, paper, page) {
+export function setupAlbumEntrance(gsap, stage, paper, page, house) {
   const root = stage.closest(".story-app");
   const scene = stage.querySelector(".album-entrance");
-  const poster = scene.querySelector(".night-room-poster");
   const hint = scene.querySelector(".album-entrance-hint");
   const surface = paper.querySelector(".album-page-surface");
   const paperShadow = document.createElement("div");
@@ -33,23 +32,8 @@ export function setupAlbumEntrance(gsap, stage, paper, page) {
     .to(viewport, { ...settle }, "read+=.59")
     .to(controls, { ...settle }, "read+=.66");
 
-  let size, bounds, client, startJob, idleJob, quietTimer, retiredCanvas;
-  let progress = 0;
-  let renderedProgress = 0;
-  let visible = false;
-  let near = false;
-  let covered = false;
-  let failed = false;
-  let loadRevision = 0;
-  let loading = false;
-  let hasPoster = false;
-  let paintedProgress;
-  let readingPage = null;
-
-  function workReady() {
-    return !signal.aborted && !root.hasAttribute("data-album-loading");
-  }
-
+  let size, bounds;
+  let renderedProgress = 0, covered = false, readingPage = null;
   function measure() {
     const next = {
       width: Math.max(1, stage.clientWidth),
@@ -62,28 +46,18 @@ export function setupAlbumEntrance(gsap, stage, paper, page) {
     bounds = rightPageBounds(size.width, size.height);
   }
 
-  function discardRetiredFrame() {
-    retiredCanvas?.remove();
-    retiredCanvas = undefined;
-  }
-
   function syncCanvas() {
-    const active = visible && !covered && !document.hidden;
+    const active = !covered && window.scrollY >= house.geometry.duskEnd && window.scrollY <= house.geometry.roomEnd + innerHeight;
     root.toggleAttribute("data-night-entrance", active);
     rail.update(active, readingPage);
     scene.toggleAttribute("data-night-covered", covered);
-    if (retiredCanvas && (!active || Math.abs(progress - paintedProgress) >= 0.025)) {
-      discardRetiredFrame();
-    }
-    if (active) client?.frame(progress, size);
-    else client?.pause();
   }
-
   function render(value) {
     renderedProgress = value;
     sequence.progress(value, true);
     const time = sequence.time();
-    progress = range(time / read);
+    const waitingForPaper = time >= read && !(house.lastPaint?.request.act === "night" && house.lastPaint.request.progress >= .999);
+    paper.toggleAttribute("data-house-page-waiting", waitingForPaper);
     const unfold = ease((time - read - 0.13) / 0.45);
     covered = unfold >= 1;
     if (time >= read) {
@@ -97,7 +71,8 @@ export function setupAlbumEntrance(gsap, stage, paper, page) {
       ].map((edge) => edge * fraction >= 1 ? edge * fraction : 0);
       covered = inset.every((edge) => edge === 0);
       const edges = inset.join("px ") + "px";
-      const opacity = ease((time - read - 0.05) / 0.08);
+      const opacity = house.lastPaint?.request.act === "night" && house.lastPaint.request.progress >= .999
+        ? ease((time - read - 0.05) / 0.08) : 0;
       surface.toggleAttribute("data-album-paper-visible", opacity > 0);
       surface.style.clipPath = "inset(" + edges + ")";
       surface.style.opacity = opacity;
@@ -125,164 +100,25 @@ export function setupAlbumEntrance(gsap, stage, paper, page) {
     render(value);
   }
 
-  function preloadPoster() {
-    if (hasPoster) return;
-    hasPoster = true;
-    const picture = document.createElement("picture");
-    const portrait = document.createElement("source");
-    portrait.media = "(orientation: portrait)";
-    portrait.srcset = "/story/night-room/room-portrait.webp";
-    const image = document.createElement("img");
-    image.alt = "";
-    image.fetchPriority = "low";
-    image.decoding = "async";
-    picture.append(portrait, image);
-    image.src = "/story/night-room/room-wide.webp";
-    poster.append(picture);
-    void image.decode().catch(() => {});
-  }
-
-  function fallback() {
-    failed = true;
-    loading = false;
-    loadingWatch.disconnect();
-    scene.removeAttribute("data-night-painted");
-    discardRetiredFrame();
-    client?.dispose();
-    client = undefined;
-  }
-
-  function cancelStart() {
-    if (idleJob !== undefined) window.cancelIdleCallback(idleJob);
-    if (startJob !== undefined) window.clearTimeout(startJob);
-    idleJob = startJob = undefined;
-  }
-
-  function start() {
-    cancelStart();
-    if (!workReady() || client || loading || failed || document.hidden) return;
-    loading = true;
-    const revision = ++loadRevision;
-    void import("../night-room/client.js").then(({ connectNightRoom }) => {
-      if (signal.aborted || revision !== loadRevision) return;
-      if (document.hidden) {
-        loading = false;
-        return;
-      }
-      client = connectNightRoom(scene, { size, logo: scene.dataset.nightLogo }, (frame) => {
-        if (covered || (frame.initialSize
-          ? progress !== 0 || frame.initialSize !== size
-          : !visible)) return;
-        paintedProgress = frame.progress;
-        bounds = frame.bounds;
-        if (!scene.hasAttribute("data-night-painted")) {
-          scene.toggleAttribute("data-night-fade", progress > 0.02 && !retiredCanvas);
-          discardRetiredFrame();
-          scene.setAttribute("data-night-painted", "");
-        }
-      }, fallback);
-      if (quietTimer !== undefined) client?.priority(true);
-      syncCanvas();
-    }).catch(() => {
-      if (!signal.aborted && revision === loadRevision) fallback();
-    });
-  }
-
-  function queueStart() {
-    if (!workReady()) return;
-    preloadPoster();
-    if (client || loading || failed || document.hidden) return;
-    if (near) start();
-    else if (idleJob === undefined && startJob === undefined) {
-      if (typeof window.requestIdleCallback === "function") {
-        idleJob = window.requestIdleCallback(start, { timeout: 250 });
-      } else {
-        startJob = window.setTimeout(start, 250);
-      }
-    }
-  }
-
-  function noteScroll() {
-    rail.update(visible && !covered && !document.hidden, readingPage);
-    // Pace background GPU submissions while another chapter is moving.
-    if (quietTimer === undefined) client?.priority(true);
-    window.clearTimeout(quietTimer);
-    quietTimer = window.setTimeout(() => {
-      quietTimer = undefined;
-      client?.priority(false);
-    }, 130);
-  }
-
-  const visibility = new IntersectionObserver(([entry]) => {
-    visible = entry.isIntersecting && entry.intersectionRatio > 0;
-    syncCanvas();
-  }, { threshold: [0, 0.001] });
-  const proximity = new IntersectionObserver(([entry]) => {
-    near = entry.isIntersecting;
-    if (near) {
-      queueStart();
-    }
-  }, { rootMargin: "1400px 0px" });
-  const loadingWatch = new MutationObserver(queueStart);
-  const logoWatch = new MutationObserver(() => client?.logo(scene.dataset.nightLogo));
-  visibility.observe(stage);
-  proximity.observe(stage);
-  loadingWatch.observe(root, { attributeFilter: ["data-album-loading"] });
-  logoWatch.observe(scene, { attributeFilter: ["data-night-logo"] });
-  window.addEventListener("scroll", noteScroll, { passive: true, signal });
-  document.addEventListener("visibilitychange", () => {
-    syncCanvas();
-    client?.priority(quietTimer !== undefined);
-    queueStart();
-  }, { signal });
-
+  const unpaint = house.onRoomPaint((frame) => {
+    if (frame.pageBounds) bounds = frame.pageBounds;
+    render(renderedProgress);
+    paper.inert = renderedProgress < 1 || paper.hasAttribute("data-house-page-waiting") || stage.closest(".book").hasAttribute("data-book-turning");
+  });
+  const visibility = () => syncCanvas();
+  window.addEventListener("scroll", visibility, {passive: true, signal});
   scene.hidden = false;
   refresh();
-  queueStart();
   return {
-    render,
-    refresh,
-    restartWorker() {
-      if (failed || (!loading && !client)) return;
-      loadRevision++;
-      loading = false;
-      if (client) {
-        const keepFrame = visible && !covered && scene.hasAttribute("data-night-painted");
-        const previous = client.dispose(keepFrame);
-        if (keepFrame) {
-          discardRetiredFrame();
-          retiredCanvas = previous;
-          retiredCanvas.dataset.nightRetired = "";
-        }
-        client = undefined;
-      }
-      scene.removeAttribute("data-night-painted");
-      queueStart();
-    },
+    render, refresh, roomFraction: read / sequence.duration(),
+    restartWorker() { house.sync(); },
     cleanup() {
-      scope.abort();
-      visibility.disconnect();
-      proximity.disconnect();
-      loadingWatch.disconnect();
-      logoWatch.disconnect();
-      cancelStart();
-      window.clearTimeout(quietTimer);
-      client?.dispose();
-      discardRetiredFrame();
-      rail.dispose();
-      paperShadow.remove();
-      sequence.revert();
-      poster.replaceChildren();
-      scene.removeAttribute("data-night-painted");
-      scene.removeAttribute("data-night-fade");
-      scene.removeAttribute("data-night-covered");
+      scope.abort(); unpaint(); rail.dispose(); paperShadow.remove(); sequence.revert();
       root.removeAttribute("data-night-entrance");
-      surface.style.removeProperty("opacity");
-      surface.style.removeProperty("clip-path");
-      surface.style.removeProperty("--album-paper-tint");
-      surface.style.removeProperty("--album-paper-warmth");
+      scene.removeAttribute("data-night-covered"); scene.hidden = true;
+      for (const property of ["opacity", "clip-path", "--album-paper-tint", "--album-paper-warmth"]) surface.style.removeProperty(property);
       surface.removeAttribute("data-album-paper-visible");
-      scene.hidden = true;
+      paper.removeAttribute("data-house-page-waiting");
     },
   };
 }

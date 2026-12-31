@@ -5,8 +5,6 @@ type EssentialTask = () => Promise<unknown>;
 
 const curtainMedia =
   "(min-height: 590px) and (prefers-reduced-motion: no-preference)";
-let initialNavigationHandled = false;
-const reloadRoots = new WeakSet<HTMLDivElement>();
 
 function imageCopy(image: HTMLImageElement, maxSize: number) {
   const canvas = document.createElement("canvas");
@@ -48,41 +46,25 @@ export function prepareAlbum(
   const media = matchMedia(curtainMedia);
   const navigation = performance.getEntriesByType("navigation")[0] as
     PerformanceNavigationTiming | undefined;
-  if (
-    !initialNavigationHandled &&
-    navigation?.type === "reload" &&
-    new URL(navigation.name).pathname === location.pathname
-  ) {
-    reloadRoots.add(root);
+  const positionKey = `story-position:${location.pathname}`;
+  let restoreY = 0;
+  if (navigation?.type === "reload" || navigation?.type === "back_forward") {
+    try { restoreY = Math.max(0, Number(sessionStorage.getItem(positionKey)) || window.scrollY); } catch { restoreY = window.scrollY; }
   }
-  initialNavigationHandled = true;
-  const restartAtTop = reloadRoots.has(root);
-  if (restartAtTop && location.hash) {
-    history.replaceState(
-      history.state,
-      "",
-      location.pathname + location.search,
-    );
-  }
-  const hasHash = Boolean(location.hash);
+  if (restoreY > 0) root.dataset.albumRestoreY = String(restoreY);
+  const hasHash = Boolean(location.hash) && restoreY === 0;
   const restoreMode = history.scrollRestoration;
-  let holdingRestoration = restartAtTop && navigation?.loadEventEnd === 0;
+  let holdingRestoration = restoreY > 0;
+  if (holdingRestoration) setStoryScrollRestoration("manual");
   function restoreHistoryMode() {
     if (!holdingRestoration) return;
     holdingRestoration = false;
     setStoryScrollRestoration(restoreMode);
   }
-  if (holdingRestoration) {
-    setStoryScrollRestoration("manual");
-    window.addEventListener(
-      "pageshow",
-      () => {
-        requestAnimationFrame(restoreHistoryMode);
-      },
-      { once: true, signal },
-    );
-  }
-  if (hasHash || restartAtTop) window.scrollTo({ top: 0, behavior: "instant" });
+  window.addEventListener("pagehide", () => {
+    try { sessionStorage.setItem(positionKey, String(window.scrollY)); } catch { /* Optional per-tab restoration. */ }
+  }, {signal});
+  if (hasHash) window.scrollTo({ top: 0, behavior: "instant" });
 
   root.dataset.albumLoading = "";
   html.classList.add("is-preparing-album");
@@ -125,7 +107,7 @@ export function prepareAlbum(
     input,
   );
 
-  if (hasHash || restartAtTop) {
+  if (hasHash) {
     window.addEventListener(
       "scroll",
       () => {
@@ -257,12 +239,13 @@ export function prepareAlbum(
     try {
       onProgress(null);
       onReady();
+      restoreHistoryMode();
     } finally {
       loadBackground();
     }
   }
 
-  const deadline = window.setTimeout(finish, 8000);
+  const deadline = window.setTimeout(finish, 9000);
   const reveal = window.setTimeout(() => {
     showing = true;
     publish();

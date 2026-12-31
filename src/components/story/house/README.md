@@ -24,7 +24,7 @@ Progress ranges: letter/clock/desk/curl/closing 0..1; night -1..1.
 `opening` is reserved in the type vocabulary and has no adapter.
 The latest pending request replaces older ones. `show` resolves with the paint,
 or a `{status: "superseded" | "disposed" | "fallback"}` cancellation result.
-`onPaint` and successful promises follow a browser presentation tick. The dev
+`onPaint` runs immediately on the worker message, so projected HTML follows the displayed paper. Successful promises wait two animation frames. The dev
 `window.house.show` rejects cancellation and only resolves for a painted frame.
 
 The letter projection includes points, pocketLip, approach and exposure.
@@ -44,4 +44,42 @@ Warm-up yields at texture/program/pose/GPU fence boundaries, pauses while hidden
 and yields to scrolling and ready foreground requests. Cross-act warm-up also
 visits predecessor light configurations needed by three's shadow depth programs.
 
-The main page, motion orchestration and editor remain integration work for package 2.
+## Homepage integration (2A)
+
+`home.ts` owns the homepage connection for its entire React mount. `homepage.tsx`
+creates it before preparation and passes letter/clock readiness promises into the
+existing nine-second loading deadline. The fixed `.house-host` stays behind the
+chapters through theme, language and chapter changes. `onReady` reports adapter
+readiness independently of the final all-scenes preparation percentage.
+
+`journey.ts` is the pure scroll table and inverse chapter-anchor mapping. Letter,
+clock and book pins report measured bounds again on ScrollTrigger refresh. The
+unpin gaps belong to letter afternoon and dusk, with adjacent half-open intervals.
+HTML progress for letter, counter, dusk and album entry comes from this table.
+There is one existing runtime Lenis and one pin trigger per animated chapter.
+`letter-layers.ts` uses the approved projection, folds, foliage and typing;
+`clock-scene/counter.ts` shares the approved counter binder with the clock preview.
+`album-entrance.js` keeps the paper handoff and rail, reading house `pageBounds`
+instead of starting a second night worker. Idle background clouds use CSS only.
+
+Reduced motion, short windows, unsupported Worker/WebGL and runtime renderer
+failure use ordinary document flow with letter/clock/dusk/room posters. Context
+failure releases loading readiness and disposes the worker. Pending initial
+letter/clock rendering can exceed the loading deadline without holding the lock;
+the requested scene poster remains until its first paint. Continuous scrolling
+allows required warm-up slices after 400ms. Closing and exhaustive cross-act
+warming defer to continuous scrolling unless explicitly requested. Hidden
+documents pause warming. Oversized profile copy uses static flow to stay readable.
+
+The development-only `/preview/home` renders the real StoryHomepage with fixed
+local photos, profiles, six memories and local detail data. Its toolbar changes
+language/theme without replacing the host. The parent application layout still
+owns its server header; removing its DB reads requires a separately approved
+change outside package 2A's original file scope.
+
+Package 2B retains memories, curl, closing, thanks and editor integration. In
+particular `home-edit-geometry.ts:67` still probes the retired CSS clock; replace
+that probe with journey visibility/paint geometry when doing the editor work.
+For the replacement opening, register an opening adapter in this same worker and
+extend the table before `letterStart`; keep this host and feed the final opening
+pose into letter zero. Do not attach another renderer or Lenis for that seam.

@@ -7,6 +7,7 @@ export type ShowResult = HousePaint | { status: "superseded" | "disposed" | "fal
 export interface HouseOptions {
   onPaint?(paint: HousePaint): void;
   onProgress?(progress: number): void;
+  onReady?(ready: HouseAct[]): void;
   onWaiting?(act: HouseAct): void;
   onStats?(stats: HouseStats): void;
   onFallback?(reason: string): void;
@@ -55,7 +56,7 @@ export function connectHouse(host: HTMLElement, options: HouseOptions = {}) {
     worker.onmessage = ({ data }: MessageEvent<HouseReply>) => {
       if (disposed || failed) return;
       if (data.type === "fallback") { fallback(data.reason); return; }
-      if (data.type === "progress") { options.onProgress?.(data.value); options.onStats?.(data.stats); return; }
+      if (data.type === "progress") { options.onProgress?.(data.value); options.onReady?.(data.ready); options.onStats?.(data.stats); return; }
       if (data.type === "waiting") {
         if (data.revision === flightRevision) { busy = false; flightRevision = undefined; }
         options.onWaiting?.(data.act); pump(); return;
@@ -63,13 +64,13 @@ export function connectHouse(host: HTMLElement, options: HouseOptions = {}) {
       const { paint } = data;
       if (paint.revision === flightRevision) { busy = false; flightRevision = undefined; }
       canvas.style.visibility = "visible";
+      options.onPaint?.(paint);
       const count = paint.elapsed > 25 ? (slow.get(paint.request.act) ?? 0) + 1 : 0;
       slow.set(paint.request.act, count);
       if (count >= 4) low.add(paint.request.act);
       // A worker draw precedes this task. Resolve on the following presentation tick.
       requestAnimationFrame(() => requestAnimationFrame(() => {
         if (disposed || failed) return;
-        options.onPaint?.(paint);
         if (latest?.revision === paint.revision) { latest.resolve(paint); latest = undefined; }
       }));
       pump();

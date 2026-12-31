@@ -1,5 +1,6 @@
 import { Vector3, type Object3D, type PerspectiveCamera } from "three";
 import { book } from "../night-room/camera.js";
+import type { AlbumCorners } from "../house/album-camera";
 import { paperCamera } from "./paper-camera";
 
 /** Hole in the HTML page, projected from the cover drawn in this worker frame. */
@@ -30,4 +31,18 @@ export function coverClip(cover: Object3D, camera: PerspectiveCamera, width: num
   }
   const hole = hull.map(p => `${p.x.toFixed(3)}% ${p.y.toFixed(3)}%`).join(",");
   return `polygon(evenodd,0% 0%,100% 0%,100% 100%,0% 100%,0% 0%,${hole},0% 0%)`;
+}
+
+/** The reading surface on the inside of the cover, only while facing us. */
+export function coverLeaf(cover: Object3D, camera: PerspectiveCamera, width: number, height: number) {
+  const normal = new Vector3(0, -1, 0).transformDirection(cover.matrixWorld);
+  const center = new Vector3((book.width - .037) / 2, -.021, 0).applyMatrix4(cover.matrixWorld);
+  if (camera.position.clone().sub(center).dot(normal) <= .001) return;
+  const left = book.width - .037 - .031;
+  const right = .031;
+  const edge = (book.depth - .060) / 2;
+  return [[left, -edge], [right, -edge], [right, edge], [left, edge]].map(([x, z]) => {
+    const point = new Vector3(x, -.021, z).applyMatrix4(cover.matrixWorld).project(camera);
+    return [(point.x + 1) * width / 2, (1 - point.y) * height / 2];
+  }) as AlbumCorners;
 }

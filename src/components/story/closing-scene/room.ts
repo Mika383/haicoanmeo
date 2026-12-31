@@ -9,7 +9,7 @@ import { glowTexture, stampTexture } from "../night-room/textures";
 import { createDawnWorld } from "./dawn-world";
 import { createClosingCurl } from "./page-curl";
 import { paperCamera } from "./paper-camera";
-import { coverClip } from "./cover-clip";
+import { coverClip, coverLeaf } from "./cover-clip";
 
 export type RoomMode = "curl" | "room" | "desk";
 export type RoomFrame = { progress: number; dark: boolean; width: number; height: number; ratio: number; mode?: RoomMode };
@@ -229,11 +229,12 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
 
   return {
     render,
+    coverLeaf() { return coverLeaf(room.cover, camera, width, height); },
     setPrint(image: ImageBitmap) {
       // Upload when the prepared print arrives, before the first curl frame.
       renderer.initTexture(curl.setPrint(image));
     },
-    async warm(frame: RoomFrame) {
+    async warm(frame: RoomFrame, roomOnly = false) {
       size(64, 64, 1);
       for (const texture of model.textures) {
         await yieldWork();
@@ -296,7 +297,7 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
       await yieldWork();
       renderer.render(scene, warmCamera);
       await finishPaint();
-      for (const progress of [.16, .48, .79]) {
+      for (const progress of roomOnly ? [] : [.16, .48, .79]) {
         await yieldWork();
         curl.render(renderer, progress, frame.dark, camera.aspect);
         await finishPaint();
@@ -307,7 +308,7 @@ export async function createClosingRoom(canvas: OffscreenCanvas, yieldWork: () =
         renderer.render(scene, camera);
         await finishPaint();
       }
-      for (const progress of [.25, .6, .93]) {
+      for (const progress of roomOnly ? [] : [.25, .6, .93]) {
         await yieldWork();
         render({ ...frame, progress, width: 320, height: Math.round(320 * frame.height / frame.width), ratio: 1, mode: "desk" });
         await finishPaint();

@@ -44,7 +44,7 @@ Warm-up yields at texture/program/pose/GPU fence boundaries, pauses while hidden
 and yields to scrolling and ready foreground requests. Cross-act warm-up also
 visits predecessor light configurations needed by three's shadow depth programs.
 
-## Homepage integration (2A)
+## Homepage integration
 
 `home.ts` owns the homepage connection for its entire React mount. `homepage.tsx`
 creates it before preparation and passes letter/clock readiness promises into the
@@ -52,34 +52,42 @@ existing nine-second loading deadline. The fixed `.house-host` stays behind the
 chapters through theme, language and chapter changes. `onReady` reports adapter
 readiness independently of the final all-scenes preparation percentage.
 
-`journey.ts` is the pure scroll table and inverse chapter-anchor mapping. Letter,
-clock and book pins report measured bounds again on ScrollTrigger refresh. The
-unpin gaps belong to letter afternoon and dusk, with adjacent half-open intervals.
-HTML progress for letter, counter, dusk and album entry comes from this table.
-There is one existing runtime Lenis and one pin trigger per animated chapter.
-`letter-layers.ts` uses the approved projection, folds, foliage and typing;
-`clock-scene/counter.ts` shares the approved counter binder with the clock preview.
-`album-entrance.js` keeps the paper handoff and rail, reading house `pageBounds`
-instead of starting a second night worker. Idle background clouds use CSS only.
+`journey.ts` owns the scroll table and inverse chapter/album anchors. Letter,
+clock and album pins publish measured bounds again on ScrollTrigger refresh.
+The letter and counter use flat holds after the copy is complete. The gaps
+between pins are letter afternoon and dusk, with adjacent half-open intervals.
+There is one runtime Lenis and one pin per animated chapter.
+`letter-layers.ts` uses the letter projection, folds and typing.
+`clock-scene/counter.ts` shares the counter binder with the clock preview.
+
+`album-volume.ts` lays out spreads, owns the window of nearby pages and maps
+HTML onto the paper corners returned by the night adapter. Reading and turns
+share the night room camera and lights. `album-print.ts` paints the real leaves
+from DOM layout and hands the resulting bitmaps to `house.print(bitmap, key)`.
+The worker holds at most ten printed faces, separate from the legacy closing
+preview's print. At the end of the volume, the closing adapter takes over
+from the open camera, supplies the cover projection and carries on to dawn.
 
 Reduced motion, short windows, unsupported Worker/WebGL and runtime renderer
 failure use ordinary document flow with letter/clock/dusk/room posters. Context
 failure releases loading readiness and disposes the worker. Pending initial
 letter/clock rendering can exceed the loading deadline without holding the lock;
 the requested scene poster remains until its first paint. Continuous scrolling
-allows required warm-up slices after 400ms. Closing and exhaustive cross-act
-warming defer to continuous scrolling unless explicitly requested. Hidden
+allows required warm-up slices after 500ms for the currently requested scene.
+Background preparation otherwise yields until scrolling stops. Hidden
 documents pause warming. Oversized profile copy uses static flow to stay readable.
 
-The development-only `/preview/home` renders the real StoryHomepage with fixed
-local photos, profiles, six memories and local detail data. Its toolbar changes
-language/theme without replacing the host. The parent application layout still
-owns its server header; removing its DB reads requires a separately approved
-change outside package 2A's original file scope.
+The development-only `/preview/home` renders the real homepage with local
+photos, profiles and detail data. `?memories=0|1|5|6|40` selects a fixture.
+Its toolbar changes language and theme without replacing the house host.
 
-Package 2B retains memories, curl, closing, thanks and editor integration. In
-particular `home-edit-geometry.ts:67` still probes the retired CSS clock; replace
-that probe with journey visibility/paint geometry when doing the editor work.
-For the replacement opening, register an opening adapter in this same worker and
-extend the table before `letterStart`; keep this host and feed the final opening
-pose into letter zero. Do not attach another renderer or Lenis for that seam.
+For the editor, keep `captureMemoryView`, `revealMemory` and `updateMemories`
+keyed by memory ID. A selectable sheet has `data-album-flat` and a stable
+`data-album-leaf`; `data-album-shown` also includes projected, non-interactive
+faces. Use `data-profile-flat` and `data-counter-flat` for the other holds.
+New copy, decoded media and page structure invalidate the affected album print.
+Placement should check the actual projected element and ancestor `inert`.
+
+For the next opening, add an adapter to this worker and extend `journey.ts`
+before `letterStart`. Hand off to the letter-zero pose using this same host
+and scheduler. `returnToOpening` already jumps to offset zero under the mist.

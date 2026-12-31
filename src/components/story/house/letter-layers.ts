@@ -1,5 +1,5 @@
 import { projectPaper, type PaperCorners, type ScreenPoint } from "../letter-scene/projection";
-import { between, enterPaper, exitStart, folds, handoff, part } from "../letter-scene/timing";
+import { between, enterPaper, folds, handoff, part } from "../letter-scene/timing";
 import type { HousePaint } from "./acts";
 function makeTypewriter(typing: HTMLElement) {
   const source = typing.querySelector<HTMLElement>("[data-typing-source]")!;
@@ -85,7 +85,7 @@ export function createLetterLayers(root: HTMLElement) {
     }
     const drift = Math.sin(value * 19) * 1.4;
     const arc = between(value, 0.04, 1);
-    const exit = between(value, exitStart, 1);
+    const exit = between(value, .92, .955);
     const sweep = arc * Math.min(width * .095, 113);
     leaves.style.transform = `translate(${sweep + drift * 2}px, ${arc * 39 - drift * 2}px) rotate(${arc * 8 + drift * .42}deg) scale(${1 + arc * 192 / width}, ${1 + arc * 110 / height})`;
     windowPattern.style.transform = `translate(${sweep * .63}px, ${arc * 30}px) skewX(${arc * 7}deg) scale(${1 + arc * 220 / width}, ${1 + arc * 100 / height})`;
@@ -108,6 +108,10 @@ export function createLetterLayers(root: HTMLElement) {
       const hingeY = (1 - Math.sin(amount * Math.PI / 2)) * height - Math.sin(nextAmount * Math.PI / 2) * height;
       joint.style.transform = show ? `translateY(${hingeY}px)` : "";
       face.style.transform = show ? `rotateX(${-89.7 * (1 - amount)}deg)` : "";
+      if (index === folds.length - 1 && exit > 0) {
+        joint.style.transform = `translate3d(${exit * width * .18}px,${-exit * height * 1.45}px,${Math.sin(exit * Math.PI / 2) * 180}px) rotate(${-exit * 12}deg)`;
+        face.style.transform = `rotateX(${exit * 13}deg)`;
+      }
       face.style.setProperty("--fold-shade", String(Math.sin((1 - amount) * Math.PI / 2) * 0.78));
       if (amount > 0 && amount < 1) {
         const angle = (1 - amount) * Math.PI / 2;
@@ -118,17 +122,18 @@ export function createLetterLayers(root: HTMLElement) {
       }
       if (amount >= 1) currentFace = index + 1;
     }
-    shadow.style.opacity = String(Math.max(.004, cast * .92, Math.sin(exit * Math.PI) * .73));
-    shadow.style.transform = `translateY(${cast ? castAt : height * (1 - Math.sin(exit * Math.PI / 2))}px) scaleX(${castWidth})`;
+    shadow.style.opacity = String(Math.max(.004, cast * .92, Math.sin(exit * Math.PI) * .75));
+    const shadowY = exit > 0 ? height * (.83 - exit * 1.25) : castAt;
+    shadow.style.transform = `translate(${exit * width * .16}px,${shadowY}px) scaleX(${castWidth * (1 - .24 * exit)})`;
+    shadow.style.filter = exit > 0 ? `blur(${2 + exit * 12}px)` : "";
     faces[0].style.translate = `0 ${-Math.sin(between(value, folds[0].start, folds[0].end) * Math.PI / 2) * height}px`;
-    if (value < handoff || value >= 1) currentFace = -1;
+    if (value < handoff || value >= .92) currentFace = -1;
     if (activeFace !== currentFace) {
-      faces.forEach((face, index) => {
-        face.inert = index !== currentFace;
-        if (face.matches(".profile[data-own-profile]")) face.toggleAttribute("data-profile-flat", index === currentFace);
-      });
+      faces.forEach((face, index) => { face.inert = index !== currentFace; });
       activeFace = currentFace;
     }
+    faces[2].toggleAttribute("data-profile-flat", currentFace === 2 && value >= .727 && value < folds[2].start);
+    faces[3].toggleAttribute("data-profile-flat", currentFace === 3 && value < .92);
     const amber = dark ? 0 : between(value, .32, 1) * .16;
     pages.style.setProperty("--letter-evening", String(amber));
     typing.render(part(value, 0.625, 0.727));

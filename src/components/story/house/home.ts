@@ -4,15 +4,14 @@ import { createDuskTransition } from "../night-room/dusk-transition";
 import { createLetterLayers } from "./letter-layers";
 import { connectHouse } from "./client";
 import type { HouseAct, HousePaint, HouseStats } from "./acts";
+import type { AlbumPose } from "./album-camera";
 import { journeyAt, type JourneyGeometry } from "./journey";
-import { between } from "../letter-scene/timing";
 import { clockDuration, clockExit, clockHandoff, smooth } from "../clock-scene/timing";
 
 export function mountHomepageHouse(root: HTMLElement) {
   const host = root.querySelector<HTMLElement>(".house-host")!;
   const chapter = root.querySelector<HTMLElement>("#about-us")!;
   const letterStage = chapter.querySelector<HTMLElement>(".letter-stage")!;
-  const pages = letterStage.querySelector<HTMLElement>(".letter-pages")!;
   const foliage = letterStage.querySelector<HTMLElement>(".letter-foliage")!;
   const time = root.querySelector<HTMLElement>(".time-stage")!;
   const counterElement = time.querySelector<HTMLElement>("#counter")!;
@@ -23,14 +22,15 @@ export function mountHomepageHouse(root: HTMLElement) {
   const ready = new Set<HouseAct>();
   const waiting = new Map<HouseAct, Set<() => void>>();
   let failed = !media.matches || typeof Worker === "undefined" || !HTMLCanvasElement.prototype.transferControlToOffscreen;
-  let disposed = false, quiet = 0, scheduled = 0, lastKey = "";
+  let disposed = false, quiet = 0, scheduled = 0, lastKey = "", moving = false;
   let layers: ReturnType<typeof createLetterLayers> | undefined;
   let dusk: ReturnType<typeof createDuskTransition> | undefined;
-  let paintListener: ((paint: HousePaint) => void) | undefined;
+  let albumRenderer: ((position: ReturnType<typeof journeyAt>, paint?: HousePaint) => AlbumPose | undefined) | undefined;
   let stats: HouseStats | undefined;
   let painted: HousePaint | undefined;
   let geometry: JourneyGeometry = { letterStart: Infinity, letterEnd: Infinity, clockStart: Infinity,
-    clockEnd: Infinity, duskEnd: Infinity, roomStart: Infinity, roomEnd: Infinity, albumEnd: Infinity };
+    clockEnd: Infinity, duskEnd: Infinity, roomStart: Infinity, roomEnd: Infinity, albumEnd: Infinity,
+    turnStart: Infinity, turnEnd: Infinity, closeStart: Infinity, closeEnd: Infinity, bookHeight: 1, spreads: 1 };
   let current = journeyAt(0, geometry);
   const counter = bindClockCounter(time);
   const isDark = () => document.documentElement.classList.contains("dark");
@@ -49,6 +49,8 @@ export function mountHomepageHouse(root: HTMLElement) {
     chapter.classList.remove("is-letter-animated");
     letterStage.style.removeProperty("visibility"); time.style.removeProperty("visibility");
     letterStage.inert = false;
+    counterElement.inert = false;
+    counterElement.removeAttribute("data-counter-flat");
     layers?.dispose(); layers = undefined;
     counter.paint(1, false);
     resolveReady();
@@ -60,12 +62,12 @@ export function mountHomepageHouse(root: HTMLElement) {
     onReady(acts) { for (const act of acts) ready.add(act); resolveReady(); },
     onStats(value) { stats = value; },
     onFallback: fallback,
-    onWaiting() { host.removeAttribute("data-house-painted"); },
     onPaint(frame) {
       if (disposed) return;
       painted = frame;
       const matches = frame.request.act === current.act && frame.request.dark === isDark();
-      host.toggleAttribute("data-house-painted", matches);
+      host.toggleAttribute("data-house-painted", compatible(frame));
+      albumRenderer?.(current, frame);
       if (!matches) return;
       if (frame.request.act === "letter") {
         letterStage.setAttribute("data-letter-painted", "");
@@ -73,19 +75,28 @@ export function mountHomepageHouse(root: HTMLElement) {
           ? frame.request.progress : current.letter;
         layers?.render(value, isDark(), frame);
       }
-      if (frame.request.act === "night") { dusk?.painted(frame.request.progress); paintListener?.(frame); }
+      if (frame.request.act === "night") dusk?.painted(frame.request.progress);
       if (frame.request.act === "clock" && frame.sky?.hasSky) counter.paint(current.clock, true);
       root.dispatchEvent(new CustomEvent("house:paint", { detail: frame }));
     },
   });
   if (house) {
     house.logo(logo?.dataset.nightLogo ?? "/brand/logo-icon.webp");
-    void house.show({ act: "letter", progress: 0, dark: isDark() });
+    void house.show({ act: "letter", progress: 0, dark: isDark(), homepage: true });
     house.prefer("clock");
     layers = createLetterLayers(root);
     dusk = createDuskTransition(host, { logo: logo?.dataset.nightLogo, shared: true });
   }
 
+  function compatible(frame: HousePaint | undefined) {
+    if (!frame) return false;
+    const { act, album } = frame.request;
+    if (current.act === "desk" || current.act === "curl") return Boolean(album && (!frame.printed || album.spread === current.spread));
+    if (current.act === "closing") return act === "closing"
+      ? Math.abs(frame.request.progress - current.close) <= .18
+      : Boolean(album && current.close < .36);
+    return act === current.act || act === "letter" && current.act === "clock" && current.clock < .06;
+  }
   function draw() {
     scheduled = 0;
     if (disposed) return;
@@ -106,7 +117,6 @@ export function mountHomepageHouse(root: HTMLElement) {
     const letterProgress = letterFrame && (letterFrame.request.progress < .32 || letterFrame.request.progress >= .955 || current.letter < .32)
       ? letterFrame.request.progress : current.letter;
     layers?.render(letterProgress, dark);
-    pages.style.opacity = String(1 - between(current.letter, .92, .955));
     const seam = current.letterVisible && window.scrollY >= geometry.letterEnd;
     host.toggleAttribute("data-house-letter-seam", seam);
     host.style.setProperty("--house-leaf-transform", foliage.style.transform);
@@ -118,25 +128,37 @@ export function mountHomepageHouse(root: HTMLElement) {
     const counterProgress = current.act !== "clock" || clockCleared || hasSky
       ? current.clock : Math.min(current.clock, (clockExit + .46) / clockDuration);
     counter.paint(counterProgress, true);
-    counterElement.inert = !current.counterVisible || current.clock < .999 || current.dusk > -.965 || root.hasAttribute("data-album-loading");
+    const counterFlat = current.counterVisible && current.clock >= .999 && current.dusk <= -.965 &&
+      !root.hasAttribute("data-album-loading");
+    counterElement.inert = !counterFlat;
+    counterElement.toggleAttribute("data-counter-flat", counterFlat);
     dusk?.render(current.dusk, dark);
     const fade = host.style.getPropertyValue("--dusk-clock-out") || "0";
     time.style.setProperty("--dusk-clock-out", current.duskVisible ? fade : "0");
     host.dataset.act = current.act;
-    host.style.setProperty("--clock-marks", String(current.act === "letter" ? 0 : current.act === "clock" ? smooth(current.clock * clockDuration - clockExit, .78, 1.16) : 1));
+    host.style.setProperty("--clock-marks", String(current.act === "clock" ? smooth(current.clock * clockDuration - clockExit, .78, 1.16) : current.duskVisible ? 1 : 0));
     host.style.setProperty("--house-motif", `url("/story/clock/motif-${theme}.webp")`);
     host.toggleAttribute("data-house-dusk", current.duskVisible);
     const colors = dark ? ["#1d294d", "#393852", "#714953"] : ["#ddacc2", "#f3b8b4", "#ffd4ad"];
     host.style.setProperty("--house-sky", `linear-gradient(180deg in oklab, ${colors[0]}, ${colors[1]} 53%, ${colors[2]})`);
-    const scene = current.act === "letter" ? `house/letter/poster-${theme}` : current.act === "clock" ? `clock/poster-${theme}` : "night-room/room";
+    const scene = current.act === "closing" ? `closing/${current.close > .7 ? (dark ? "blue" : "dawn") : "room"}` : current.act === "letter" ? `house/letter/poster-${theme}` : current.act === "clock" ? `clock/poster-${theme}` : "night-room/room";
     poster.style.backgroundImage = `url("/story/${scene}-${innerWidth < innerHeight ? "portrait" : "wide"}.webp")`;
-    host.toggleAttribute("data-house-painted", painted?.request.act === current.act && painted.request.dark === dark);
+    const volume = current.act === "desk" || current.act === "curl";
+    host.toggleAttribute("data-album-poster", volume);
+    if (volume) {
+      const family = innerWidth / innerHeight < .8 ? "portrait" : "wide";
+      poster.style.backgroundImage = `url("/story/closing/open${dark ? "-dark" : ""}-${family}.webp")`;
+    }
+    host.toggleAttribute("data-house-painted", compatible(painted));
+    const album = albumRenderer?.(current, painted);
+    root.dispatchEvent(new Event("house:position"));
     if (!current.visible) return;
     const progress = current.act === "letter" && current.progress >= .32 && current.progress < .955 ? .32 : current.progress;
-    const key = `${current.act}/${progress.toFixed(5)}/${dark}/${innerWidth}/${innerHeight}`;
+    const low = moving && !ready.has("closing");
+    const key = `${current.act}/${progress.toFixed(5)}/${dark}/${innerWidth}/${innerHeight}/${low}/${album?.spread ?? ""}/${album?.total ?? ""}/${album?.prints?.join("/") ?? ""}`;
     if (key !== lastKey) {
       lastKey = key;
-      void house.show({ act: current.act, progress, dark });
+      void house.show({ act: current.act, progress, dark, album, homepage: true, albumCover: current.act === "closing" && current.close < .475, low: low || undefined });
       house.prefer(current.next);
     }
   }
@@ -149,9 +171,14 @@ export function mountHomepageHouse(root: HTMLElement) {
     draw();
   }
   function noteScroll() {
-    house?.priority(true, document.hidden);
+    if (!moving) house?.priority(true, document.hidden);
+    moving = true;
     clearTimeout(quiet);
-    quiet = window.setTimeout(() => house?.priority(false, document.hidden), 150);
+    quiet = window.setTimeout(() => {
+      moving = false;
+      house?.priority(false, document.hidden);
+      schedule();
+    }, 150);
     schedule();
   }
   const themeWatch = new MutationObserver(() => { lastKey = ""; schedule(); });
@@ -176,7 +203,9 @@ export function mountHomepageHouse(root: HTMLElement) {
       root.dispatchEvent(new CustomEvent("house:measure", { detail: geometry })); schedule();
     },
     sync: draw,
-    onRoomPaint(listener: (frame: HousePaint) => void) { paintListener = listener; return () => { paintListener = undefined; }; },
+    print(bitmap: ImageBitmap, key?: string) { if (house && !failed && !disposed) house.print(bitmap, key); else bitmap.close(); },
+    retainPrints(keys: string[]) { house?.retainPrints(keys); },
+    onAlbumRender(listener: typeof albumRenderer) { albumRenderer = listener; return () => { albumRenderer = undefined; }; },
     get geometry() { return geometry; },
     get position() { return journeyAt(window.scrollY, geometry); },
     get stats() { return stats; },
@@ -191,9 +220,10 @@ export function mountHomepageHouse(root: HTMLElement) {
       letterStage.removeAttribute("data-letter-painted");
       time.style.removeProperty("--dusk-clock-out");
       host.removeAttribute("style");
-      for (const attribute of ["data-act", "data-house-painted", "data-house-dusk", "data-house-letter-seam", "data-house-clock-cleared", "data-dusk-painted"]) host.removeAttribute(attribute);
+      for (const attribute of ["data-act", "data-house-painted", "data-house-dusk", "data-house-letter-seam", "data-house-clock-cleared", "data-dusk-painted", "data-album-poster"]) host.removeAttribute(attribute);
       for (const attribute of ["data-house-motion", "data-house-visible", "data-house-static", "data-letter-animated"]) root.removeAttribute(attribute);
       chapter.classList.remove("is-letter-animated"); counterElement.inert = false;
+      counterElement.removeAttribute("data-counter-flat");
     },
   };
 }

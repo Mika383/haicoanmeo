@@ -1,3 +1,5 @@
+import { createAlbumLeaves } from "./album-leaves";
+import { moveAlbumCamera, staticAlbumProjection } from "./album-camera";
 import { Color, PerspectiveCamera, Scene, type WebGLRenderer } from "three";
 import { Model } from "../night-room/model";
 import { createNightRoom } from "../night-room/scene";
@@ -8,13 +10,14 @@ import { clockDuration, clockExit, clockHandoff, smooth } from "../clock-scene/t
 import type { HouseAct, HousePaint, HouseRequest } from "./acts";
 import { captureRoom } from "./room-state";
 
-type Projection = Partial<Pick<HousePaint, "points" | "pocketLip" | "approach" | "pageBounds" | "clip" | "sky">>;
+type Projection = Partial<Pick<HousePaint, "points" | "pocketLip" | "approach" | "pageBounds" | "clip" | "sky" | "album" | "printed" | "coverLeaf">>;
 export type Adapter = {
   warm(request: HouseRequest): Promise<void>;
   render(request: HouseRequest): Projection;
   dispose(): void;
   logo?(image: ImageBitmap | null, isCurrent?: () => boolean): Promise<void>;
-  print?(image: ImageBitmap): void;
+  print?(image: ImageBitmap, key?: string): void;
+  retainPrints?(keys: string[]): void;
 };
 export type BuildContext = {
   canvas: OffscreenCanvas; renderer: WebGLRenderer; signal: AbortSignal;
@@ -51,7 +54,10 @@ export async function buildDesk(act: "letter" | "clock", context: BuildContext, 
     render,
     async warm(request) {
       for (const texture of model.textures) { await slice(); renderer.initTexture(texture); await fence(); }
-      for (const dark of [request.dark, !request.dark]) {
+      // The home themes share programs and geometry. Prime the visible shader
+      // families once so the first room can start preparing during the loader.
+      const themes = request.homepage ? [request.dark] : [request.dark, !request.dark];
+      for (const dark of themes) {
         for (const progress of act === "letter" ? [0, .19, .30, .97, 1] : [0, .03, .2, .45, .75, .88, 1]) {
           await slice();
           content.pose({ ...request, dark, progress });
@@ -74,6 +80,9 @@ export async function buildNight(context: BuildContext, request: HouseRequest, s
   room.shared.room.logo.userData.housePersistent = true;
   room.shared.room.stamp.userData.housePersistent = true;
   room.render(1);
+  const leaves = createAlbumLeaves(room.shared.scene, renderer);
+  await slice();
+  await leaves.warm(room.shared.camera, context.fence);
   const restoreNight = captureRoom(room.shared.scene, room.shared.camera);
   let restoreClosing: (() => void) | undefined;
   let closing: Awaited<ReturnType<typeof createClosingRoom>> | undefined;
@@ -97,11 +106,21 @@ export async function buildNight(context: BuildContext, request: HouseRequest, s
       const cap = frame.low ? (frame.width < 600 ? .8 : .95) : (frame.width < 600 ? 1.75 : 1.5);
       renderer.setPixelRatio(Math.min(frame.dpr, cap, Math.sqrt(2_050_000 / (frame.width * frame.height))));
       renderer.setSize(frame.width, frame.height, false);
+      if (frame.album) {
+        const { camera, scene } = room.shared;
+        moveAlbumCamera(camera, frame.width, frame.height, frame.album.zoom);
+        const printed = leaves.render(frame.album, frame.width / frame.height < .8);
+        renderer.render(scene, camera);
+        leaves.hide();
+        return { album: staticAlbumProjection(frame.width, frame.height, frame.album.zoom), printed };
+      }
       room.render(frame.progress);
       return { pageBounds: room.pageBounds() };
     },
     async logo(image, isCurrent = () => true) { await room.setLogo(image, () => !signal.aborted && isCurrent()); },
-    dispose() { closing?.dispose(); room.dispose(); },
+    print(image, key) { if (key) leaves.upload(key, image); else image.close(); },
+    retainPrints(keys) { leaves.retain(keys); },
+    dispose() { closing?.dispose(); leaves.dispose(); room.dispose(); },
   };
   async function buildClosing(): Promise<Adapter> {
     restoreNight(); room.invalidate(); room.render(1);
@@ -109,9 +128,10 @@ export async function buildNight(context: BuildContext, request: HouseRequest, s
     restoreClosing = captureRoom(room.shared.scene, room.shared.camera);
     const adapter: Adapter = {
       async warm(frame) {
-        await closing!.warm({ ...frame, ratio: Math.min(frame.dpr, 1.25), mode: "room" });
+        await closing!.warm({ ...frame, ratio: Math.min(frame.dpr, 1.25), mode: "room" }, frame.homepage);
         for (const dark of [false, true]) {
-          for (const act of ["desk", "curl", "closing"] as const) {
+          const modes = frame.homepage ? ["closing"] as const : ["desk", "curl", "closing"] as const;
+          for (const act of modes) {
             for (const progress of act === "closing" ? [.35, .545, .6, .95] : [.25, .6, .93]) {
               await context.slice();
               adapter.render({ ...frame, act, progress, dark });
@@ -123,12 +143,12 @@ export async function buildNight(context: BuildContext, request: HouseRequest, s
       },
       render(frame) {
         // At the album seam use exactly the final night pose and lighting.
-        if (frame.act === "desk" && frame.progress === 0) return night.render({ ...frame, progress: 1 });
+        if (frame.act === "desk" && frame.progress === 0 && !frame.album) return night.render({ ...frame, progress: 1 });
         if (room.shared.dusk) room.shared.dusk.restore(); restoreClosing!();
         base();
         const ratio = Math.min(frame.dpr, frame.low ? .76 : 1.5, Math.sqrt((frame.low ? 380000 : 1250000) / (frame.width * frame.height)));
         const clip = closing!.render({ ...frame, ratio, mode: frame.act === "closing" ? "room" : frame.act as "desk" | "curl" });
-        return { clip };
+        return { clip, coverLeaf: frame.albumCover ? closing!.coverLeaf() : undefined };
       },
       print(image) { closing!.setPrint(image); },
       dispose() {},

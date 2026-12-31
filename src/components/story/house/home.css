@@ -1,3 +1,4 @@
+@import "./album.css";
 @import "./letter.css";
 @import "./counter.css";
 @import "../night-room/dusk-transition.css";
@@ -78,7 +79,6 @@ body:has([data-home-preview]) header.glass-surface:not(.site-bar) { display: non
 .story-app[data-letter-theme="dark"] .house-seam-leaves { opacity: .25; filter: brightness(.36) saturate(.7); }
 .story-app[data-house-motion] #about-us .letter-stage { visibility: visible; }
 
-.story-app .book.cinematic:not([data-book-turning]) .ending { visibility: hidden; }
 
 .story-app[data-house-motion] .book { background: transparent; }
 .story-app #about-us .profile { padding: 0; }
@@ -99,7 +99,5 @@ body:has([data-home-preview]) header.glass-surface:not(.site-bar) { display: non
 
 .story-app .house-host[data-house-clock-cleared] > canvas, .story-app .house-host[data-house-clock-cleared] .house-poster { opacity: 0; }
 
-.story-app .book.cinematic .book-paper[data-house-page-waiting] { visibility: hidden; }
 
 .story-app[data-house-motion] #about-us .letter-stage { height: 100dvh; --stage-height: 100dvh; }
-.story-app[data-house-motion] .time-stage, .story-app[data-house-motion] .book.cinematic .book-stage { height: 100dvh; }

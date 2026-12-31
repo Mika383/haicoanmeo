@@ -19,6 +19,7 @@ let captureShared: (() => () => void) | undefined;
 let nightBuild: Awaited<ReturnType<typeof buildNight>> | undefined;
 let stamp: ImageBitmap | null = null;
 let print: ImageBitmap | undefined;
+const albumPrints = new Map<string, ImageBitmap>();
 let logoRevision = 0;
 let logoUrl = "/brand/logo-icon.webp";
 const retiredStamps: ImageBitmap[] = [];
@@ -37,11 +38,12 @@ function stats(): HouseStats {
   return { programs: renderer.info.programs?.length ?? 0, textures: renderer.info.memory.textures,
     geometries: renderer.info.memory.geometries, buildMs: { ...buildMs }, lastPaintMs, preparationMs };
 }
+const displayKey = (request: HouseRequest) => request.album ? "night" : adapterKey(request.act);
 function readyActs() { return acts.filter(act => adapters.has(adapterKey(act))); }
 function paintPending() {
   if (!pending || hidden || failed) return;
   const boundary = pending.request.act === "clock" && pending.request.progress === 0;
-  const entry = adapters.get(boundary ? "letter" : adapterKey(pending.request.act));
+  const entry = adapters.get(boundary ? "letter" : displayKey(pending.request));
   if (!entry) return;
   const { request, revision } = pending;
   pending = undefined;
@@ -64,8 +66,12 @@ async function slice() {
   await pause();
   scope.signal.throwIfAborted();
   paintPending();
-  const defer = () => scrolling && (performance.now() - scrollStarted < 400 ||
-    (optionalWork && adapterKey(preferred) !== "closing" && (!pending || adapterKey(pending.request.act) !== "closing")));
+  const defer = () => {
+    if (!scrolling) return false;
+    const waitingForScene = pending && displayKey(pending.request);
+    return !waitingForScene || adapters.has(waitingForScene) || performance.now() - scrollStarted < 500 ||
+      (optionalWork && waitingForScene !== "closing");
+  };
   while (hidden || defer()) {
     await pause(hidden ? 80 : 24);
     scope.signal.throwIfAborted();
@@ -137,6 +143,10 @@ async function prepare() {
     warming = false;
     for (const retired of retiredStamps.splice(0)) retired.close();
     adapters.set(key, { adapter, device });
+    if (key === "night") {
+      for (const [id, bitmap] of albumPrints) adapter.print?.(bitmap, id);
+      albumPrints.clear();
+    }
     if (key === "closing" && print) { adapter.print?.(print); print = undefined; }
     buildMs[key] = performance.now() - start;
     if (key === "closing") buildMs.desk = buildMs.curl = buildMs[key];
@@ -177,7 +187,7 @@ self.onmessage = ({ data }: MessageEvent<HouseMessage>) => {
         .then(image => { if (initialLogoRevision === logoRevision) { stamp?.close(); stamp = image; } else image?.close(); return prepare(); }).catch(fail);
     } else if (data.type === "show") {
       pending = data; preferred = data.request.act;
-      if (hidden || !adapters.has(adapterKey(data.request.act))) reply({ type: "waiting", act: data.request.act, revision: data.revision });
+      if (hidden || !adapters.has(displayKey(data.request))) reply({ type: "waiting", act: data.request.act, revision: data.revision });
       paintPending();
     } else if (data.type === "prefer") preferred = data.act;
     else if (data.type === "priority") {
@@ -186,13 +196,19 @@ self.onmessage = ({ data }: MessageEvent<HouseMessage>) => {
     }
     else if (data.type === "logo") { logoUrl = data.url; if (renderer) void logo(data.url).catch(fail); }
     else if (data.type === "print") {
-      const entry = adapters.get("closing");
-      if (entry) entry.adapter.print?.(data.bitmap);
+      const entry = adapters.get(data.key ? "night" : "closing");
+      if (entry) entry.adapter.print?.(data.bitmap, data.key);
+      else if (data.key) { albumPrints.get(data.key)?.close(); albumPrints.set(data.key, data.bitmap); }
       else { print?.close(); print = data.bitmap; }
+    } else if (data.type === "retainPrints") {
+      adapters.get("night")?.adapter.retainPrints?.(data.keys);
+      for (const [id, bitmap] of albumPrints) if (!data.keys.includes(id)) { bitmap.close(); albumPrints.delete(id); }
     } else if (data.type === "dispose") {
       scope.abort();
       for (const { adapter } of adapters.values()) adapter.dispose();
       for (const device of devices) device.dispose();
+      for (const bitmap of albumPrints.values()) bitmap.close();
+      albumPrints.clear();
       stamp?.close(); for (const retired of retiredStamps) retired.close(); print?.close(); disposeTexturePool(); renderer?.dispose(); self.close();
     }
   } catch (error) { fail(error); }

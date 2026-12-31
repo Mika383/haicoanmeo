@@ -133,11 +133,14 @@ export function prepareAlbum(
     return url;
   }
 
+  const nearAlbum = (image: HTMLImageElement) => !image.closest("[data-volume-motion] .album-leaf") ||
+    Boolean(image.closest("[data-album-near]"));
   function loadBackground() {
-    if (!ready || signal.aborted) return;
+    if (signal.aborted) return;
     for (const [image, request] of pending) {
-      if (root.contains(image)) continue;
+      if (root.contains(image) && nearAlbum(image)) continue;
       request.abort();
+      started.delete(image);
       image.removeAttribute("src");
       pending.delete(image);
     }
@@ -149,8 +152,22 @@ export function prepareAlbum(
     for (const image of root.querySelectorAll<HTMLImageElement>(
       "img[data-album-src]",
     )) {
-      if (pending.size >= 3) break;
+      if (!ready && !image.closest("[data-album-near]")) continue;
+      if (!nearAlbum(image)) {
+        if (image.hasAttribute("src")) image.removeAttribute("src");
+        delete image.dataset.albumDecoded;
+        delete image.dataset.albumFailed;
+        started.delete(image);
+        continue;
+      }
       if (started.has(image)) continue;
+      if (!image.closest("[data-volume-motion]") && image.closest(".album-leaf")) {
+        image.loading = "lazy";
+        image.src = image.dataset.albumSrc!;
+        started.add(image);
+        continue;
+      }
+      if (pending.size >= 3) continue;
       const source = image.dataset.albumSrc;
       if (!source) continue;
       started.add(image);
@@ -160,22 +177,18 @@ export function prepareAlbum(
       image.fetchPriority = "low";
       image.src = source;
       void decodeImage(image, request.signal).then((decoded) => {
+        if (pending.get(image) !== request) return;
         pending.delete(image);
-        loadBackground();
-        // Paint consumers keep a local snapshot of decoded card and portrait images.
-        if (decoded && image.closest("[data-memories], [data-profile-portrait]")) {
-          void copyForPaint(image, 750)
-            .then((url) => {
-              if (url) {
-                image.dataset.albumSnapshot = url;
-                image.dispatchEvent(new Event("album:snapshot", { bubbles: true }));
-              }
-            })
-            .catch(() => {});
+        if (!decoded && !request.signal.aborted) {
+          image.dataset.albumFailed = "";
+          image.dispatchEvent(new Event("album:decoded", { bubbles: true }));
         }
+        loadBackground();
       });
     }
   }
+
+  root.addEventListener("album:vicinity", loadBackground, { signal });
 
   const essential: EssentialTask[] = [
     async () => {

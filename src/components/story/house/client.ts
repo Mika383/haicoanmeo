@@ -84,7 +84,7 @@ export function connectHouse(host: HTMLElement, options: HouseOptions = {}) {
     desired = request;
     const rect = host.getBoundingClientRect();
     const frame: HouseRequest = { width: Math.max(1, rect.width), height: Math.max(1, rect.height),
-      dpr: window.devicePixelRatio || 1, low: low.has(request.act), ...request,
+      dpr: window.devicePixelRatio || 1, ...request, low: request.low ?? low.has(request.act),
       progress: Math.min(1, Math.max(request.act === "night" ? -1 : 0, request.progress)) };
     latest?.resolve({ status: "superseded" });
     const next = ++revision;
@@ -103,7 +103,8 @@ export function connectHouse(host: HTMLElement, options: HouseOptions = {}) {
     prefer(act: HouseAct) { send({ type: "prefer", act }); },
     priority(scrolling: boolean, hidden: boolean) { requestedScrolling = scrolling; requestedHidden = hidden; visibility(); },
     logo(url: string) { send({ type: "logo", url }); },
-    print(bitmap: ImageBitmap) { if (disposed || failed) bitmap.close(); else send({ type: "print", bitmap }, [bitmap]); },
+    print(bitmap: ImageBitmap, key?: string) { if (disposed || failed) bitmap.close(); else send({ type: "print", bitmap, key }, [bitmap]); },
+    retainPrints(keys: string[]) { if (!disposed && !failed) send({ type: "retainPrints", keys }); },
     dispose() {
       if (disposed) return;
       disposed = true; observer.disconnect(); document.removeEventListener("visibilitychange", visibility);

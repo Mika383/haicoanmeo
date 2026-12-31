@@ -98,7 +98,7 @@ class StoryLanguage extends Component<{
     if (!snapshot?.textChanged) return;
     window.clearTimeout(this.refreshTimer);
     if (previous.locale !== this.props.locale) {
-      this.props.motion.current?.updateLanguage(snapshot.position, snapshot.keepWelcome, true);
+      this.props.motion.current?.updateLanguage(snapshot.position, snapshot.keepWelcome);
     } else {
       this.refreshTimer = window.setTimeout(() => {
         const motion = this.props.motion.current;
@@ -552,7 +552,7 @@ export function StoryHomepage({
           </p>
         </CounterChapter>
         <section
-          className="book"
+          className="book album-volume"
           id="timeline"
           aria-labelledby="timeline-title"
         >
@@ -562,11 +562,10 @@ export function StoryHomepage({
               openHint={t("scrollToOpen")}
             />
             <div className="book-paper">
-              <div className="album-page-surface" aria-hidden="true" />
-              <div className="timeline-page">
-                <div className="timeline-heading content-width">
+
+                <div className="timeline-heading album-leaf" data-album-leaf="intro">
                   <p className="eyebrow">{t("timelineEyebrow")}</p>
-                  <h2 id="timeline-title">
+                  <h2 id="timeline-title" tabIndex={-1}>
                     {heading("timeline")} <em>{heading("timelineAccent")}</em>
                   </h2>
                   {editorOwnerId ? (
@@ -585,32 +584,22 @@ export function StoryHomepage({
                     <p className="memory-empty" style={memoryView?.editing ? { visibility: "hidden" } : undefined}>{t("noMemories")}</p>
                   )}
                 </div>
-                <div className="timeline-viewport" aria-label={t("memories")}>
-                  <div className="timeline-track">
-                    <canvas
-                      className="ribbon"
-                      aria-hidden="true"
-                      hidden={!memoryItems.length}
-                    />
-                    <ol data-memories>
+                <ol data-memories aria-label={t("memories")}>
                       {memoryItems.map((entry, index) => (
                         <TimelineMemoryCard key={entry.id} id={entry.id} index={index}
                           title={entry.title || (memoryView?.editing ? editLabel("unnamedMemory") : "")}
                           date={entry.date} summary={entry.summary} coverUrl={entry.cover?.url} coverAlt={entry.cover?.alt}
                           preview={memoryView?.items[index]?.preview}
                           draftLabel={memoryView?.editing && memoryView.items[index]?.draft ? t("draft") : undefined}
-                          formatter={formatted} owner={Boolean(editorOwnerId)} editing={Boolean(memoryView?.editing)}
+                          formatter={formatted} owner={Boolean(editorOwnerId)} editing={Boolean(memoryView?.editing)} album
                           onOpen={onMemoryClick} />
                       ))}
-                    </ol>
-                  </div>
-                </div>
+                </ol>
+                <div className="album-leaf album-herb" data-album-leaf="flower" aria-hidden="true"><span /></div>
                 <div className="timeline-controls content-width">
                   <div className="progress-group">
                     <span data-current>{memoryItems.length ? "01" : "00"}</span>
-                    <div className="timeline-progress" aria-hidden="true">
-                      <span />
-                    </div>
+                    <span aria-hidden="true">/</span>
                     <span>{String(memoryItems.length).padStart(2, "0")}</span>
                   </div>
                   <div className="timeline-buttons">
@@ -666,19 +655,20 @@ export function StoryHomepage({
                       disabled={memoryView.loading} onClick={memoryView.retry}>{editLabel("reloadMemories")}</button>}
                   </div>
                 </div>
-              </div>
-            </div>
             <section
-              className="ending chapter"
+              className="ending chapter album-leaf"
+              data-album-leaf="ending"
               id="ending"
               aria-labelledby="ending-title"
             >
-              {photos.ending && (
-                <AlbumImage key={photos.ending.id} phase="background" className="ending-photo" src={photos.ending.url} alt="" />
+              {(photos.ending || preview?.ending) && (
+                <figure className="ending-print" data-print-photo>
+                  {photos.ending && <AlbumImage key={photos.ending.id} phase="background" className="ending-photo" src={photos.ending.url} alt={photos.ending.alt} />}
+                  {preview?.ending && <AlbumPhotoPreview src={preview.ending} className="ending-photo" />}
+                </figure>
               )}
-              {preview?.ending && <AlbumPhotoPreview src={preview.ending} className="ending-photo" />}
               <div className="ending-copy">
-                <h2 id="ending-title">
+                <h2 id="ending-title" tabIndex={-1}>
                   {heading("ending")}
                   <br />
                   <em>{heading("endingAccent")}</em>
@@ -687,15 +677,14 @@ export function StoryHomepage({
                 <p>{names}</p>
               </div>
             </section>
-          </div>
-        </section>
+            </div>
         <section
           className="thanks chapter"
           id="thanks"
           aria-labelledby="thanks-title"
         >
           <img src={logos.icon} width={96} height={80} loading="lazy" alt="" onError={(event) => { event.currentTarget.style.visibility = "hidden"; }} />
-          <h2 id="thanks-title">
+          <h2 id="thanks-title" tabIndex={-1}>
             {heading("thanks")}
             <br />
             <em>{heading("thanksAccent")}</em>
@@ -705,7 +694,10 @@ export function StoryHomepage({
             {t("home")} <span aria-hidden="true">↑</span>
           </a>
         </section>
+          </div>
+        </section>
       </main>
+      <div className="story-return-mist" aria-hidden="true" />
       <Dialog
         open={Boolean(person)}
         onOpenChange={(open) => {

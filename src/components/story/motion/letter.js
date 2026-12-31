@@ -1,4 +1,4 @@
-import { journeyAnchor } from "../house/journey";
+import { journeyAnchor, letterScreens } from "../house/journey";
 
 export function setupLetterOpening(root, ScrollTrigger, house) {
   if (!house?.available) return;
@@ -6,7 +6,7 @@ export function setupLetterOpening(root, ScrollTrigger, house) {
   const stage = chapter.querySelector(".letter-stage");
   const trigger = ScrollTrigger.create({
     trigger: chapter, pin: stage, start: "top top",
-    end: () => `+=${Math.round(stage.clientHeight * 5.45)}`,
+    end: () => `+=${Math.round(stage.clientHeight * letterScreens)}`,
     onUpdate: () => house.sync(),
     onRefresh(self) { house.measure({letterStart: self.start, letterEnd: self.end}); },
   });

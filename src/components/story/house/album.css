@@ -1,0 +1,145 @@
+.story-app .album-volume {
+  --album-ink: #352319;
+  --album-muted: #614431;
+  --album-cream: #f3e8cf;
+  --album-tint: #66321709;
+  --album-paper: url("/story/closing/paper-light.webp");
+  --album-tape: url("/story/closing/tape.webp");
+  --leaf-width: min(92vw, 520px);
+  --leaf-height: auto;
+  color: var(--album-ink);
+}
+.dark .story-app .album-volume { --album-cream: #e6d4b4; --album-tint: #66321724; }
+.story-app .album-volume .book-stage { background: #341f16; }
+.story-app .album-volume[data-volume-motion] .book-stage {
+  height: 100dvh; overflow: clip; isolation: isolate; background: transparent; touch-action: pan-y;
+}
+.story-app .album-volume .book-paper { padding: 20px; overflow: clip; }
+.story-app .album-volume[data-volume-motion] .book-paper { position: absolute; inset: 0; padding: 0; pointer-events: none; }
+.story-app .album-volume [data-memories] { list-style: none; margin: 0; padding: 0; }
+.story-app .album-volume .album-leaf {
+  box-sizing: border-box; position: relative; width: var(--leaf-width); height: var(--leaf-height);
+  margin: 0 auto 18px; padding: clamp(19px, 8%, 46px); border-radius: 1px;
+  background: linear-gradient(107deg, transparent 56%, #552a1825), linear-gradient(var(--album-tint), var(--album-tint)), var(--album-paper) center / 100% 100%, var(--album-cream);
+  color: var(--album-ink); text-align: left; isolation: isolate;
+}
+.story-app .album-volume[data-volume-motion] .album-leaf {
+  position: absolute; inset: 0 auto auto 0; margin: 0; transform-origin: 0 0;
+  padding: clamp(17px, 3.1vw, 48px); visibility: hidden; overflow: clip;
+}
+.story-app .album-volume[data-volume-motion] .album-leaf[data-album-shown] { visibility: visible; }
+.story-app .album-volume[data-volume-motion] .album-leaf[data-album-flat] { pointer-events: auto; }
+.story-app .album-volume .timeline-heading { display: flex; flex-direction: column; justify-content: center; }
+.story-app .album-volume .timeline-heading h2, .story-app .album-volume .ending h2 {
+  font: 500 clamp(2rem, 4vw, 4.55rem)/1.05 var(--display); letter-spacing: -.055em; text-wrap: balance;
+}
+.story-app .album-volume .album-leaf :is(em, .eyebrow, time) { color: #793d32; }
+.story-app .album-volume .timeline-heading .eyebrow { margin-bottom: .9em; }
+.story-app .album-volume .timeline-hint { color: var(--album-muted); margin-top: 1.15em; }
+.story-app .album-volume .memory-card {
+  cursor: pointer; user-select: text; width: 100%; height: 100%; display: flex; flex-direction: column; justify-content: center; align-items: stretch;
+  gap: clamp(14px, 2.3vh, 24px); padding: 0; border: 0; border-radius: 0;
+  color: inherit; text-align: inherit; background: none; box-shadow: none; rotate: none; transform: none;
+}
+.story-app .album-volume .memory-card:hover { rotate: none; transform: none; box-shadow: none; }
+.story-app .album-volume [data-print-photo] {
+  --print-angle: -.9deg;
+  position: relative; display: block; padding: clamp(6px, 1vw, 12px); background: #fff9ea;
+  rotate: var(--print-angle); box-shadow: 1px 6px 12px #52291845; min-width: 0;
+}
+.story-app .album-volume [data-print-photo]::before,
+.story-app .album-volume [data-print-photo]::after {
+  content: ""; pointer-events: none; position: absolute; z-index: 1; width: 56px; height: 24px;
+  background: var(--album-tape) center / 100% 100%;
+}
+.story-app .album-volume [data-print-photo]::before { top: -4px; left: -15px; rotate: -32deg; }
+.story-app .album-volume [data-print-photo]::after { right: -17px; top: -4px; rotate: 34deg; }
+.story-app .album-volume [data-print-photo]:has(.photo-placeholder)::before,
+.story-app .album-volume [data-print-photo]:has(.photo-placeholder)::after { display: none; }
+.story-app .album-volume [data-print-photo] img, .story-app .album-volume [data-print-photo] .photo-placeholder {
+  display: block; position: static; width: 100%; height: auto; aspect-ratio: 1.32;
+  max-height: min(37vh, calc(var(--leaf-height) * .52)); object-fit: cover; border: 0; border-radius: 0;
+  background: #decaaf; box-shadow: none; opacity: 1; transition: none;
+}
+.story-app .album-volume [data-print-photo] .photo-placeholder { display: grid; place-items: center; color: #7f654e; }
+.story-app .album-volume [data-memory-layout="1"] [data-print-photo] { --print-angle: -3deg; width: 91%; }
+.story-app .album-volume [data-memory-layout="2"] .memory-card:has([data-tall-print]) {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .92fr); align-content: center; align-items: center;
+}
+.story-app .album-volume [data-tall-print] img { aspect-ratio: .74; }
+.story-app .album-volume [data-memory-layout="3"] [data-print-photo] { --print-angle: 1.3deg; order: 1; }
+.story-app .album-volume [data-memory-layout="3"] [data-print-photo]::before { top: -10px; left: calc(50% - 27px); rotate: -7deg; }
+.story-app .album-volume [data-memory-layout="3"] [data-print-photo]::after { display: none; }
+.story-app .album-volume [data-home-photo-preview] { position: absolute; inset: 8px; background-size: cover; background-position: center; }
+.story-app .album-volume .memory-card-body { display: block; padding: 0; min-width: 0; }
+.story-app .album-volume .memory-card time { display: block; font-size: .86rem; margin-bottom: 7px; letter-spacing: .025em; }
+.story-app .album-volume .memory-card-title {
+  font: 600 clamp(1.55rem, 2.9vw, 2.85rem)/1.06 var(--display); letter-spacing: -.04em;
+  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere;
+}
+.story-app .album-volume .memory-card-summary, .story-app .album-volume .ending-copy p {
+  font: 400 clamp(16px, 1.55vw, 22px)/1.45 var(--display); color: var(--album-muted);
+  margin: .6em 0 0; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4;
+  overflow: hidden; overflow-wrap: anywhere;
+}
+.story-app .album-volume .memory-card-summary:empty { display: none; }
+.story-app .album-volume .album-herb { display: none; place-items: center; }
+.story-app .album-volume[data-volume-motion] .album-herb { display: grid; }
+.story-app .album-volume .album-herb span { width: 44%; aspect-ratio: .65; background: url("/story/house/pressed-flower.svg") center / contain no-repeat; }
+.story-app .album-volume .ending { display: flex; flex-direction: column; justify-content: center; gap: 20px; min-height: 0; }
+.story-app .album-volume .ending-copy { color: var(--album-ink); padding: 0; }
+.story-app .album-volume .ending::before, .story-app .album-volume .ending::after { content: none; }
+.story-app .album-volume .ending-print { margin: 0; }
+.story-app .album-volume .ending-print img { max-height: 30vh; }
+.story-app .album-volume .timeline-controls {
+  color: #fff0da; width: auto; margin: 0; display: flex; flex-wrap: wrap; justify-content: center;
+  align-items: center; gap: 8px 14px; padding: 6px 12px; pointer-events: auto;
+}
+.story-app .album-volume[data-volume-motion] .timeline-controls { position: absolute; z-index: 2; bottom: 5px; left: 50%; translate: -50% 0; width: max-content; max-width: calc(100% - 20px); visibility: hidden; }
+.story-app .album-volume[data-volume-motion] .timeline-controls[data-album-shown] { visibility: visible; }
+.story-app .album-volume .timeline-controls :is(.button, .arrow-button), .story-app .album-volume .thanks .button {
+  background: #352729; border: 1px solid #c1a080; color: #fff0da; box-shadow: none; min-height: 34px;
+  padding: 5px 10px; border-radius: 24px;
+}
+.story-app .album-volume .timeline-controls .arrow-button { width: 34px; }
+.story-app .album-volume .progress-group { color: #fff0da; white-space: nowrap; font-size: .82rem; }
+.story-app .album-volume .thanks {
+  display: grid; place-items: center; align-content: center; text-align: center;
+  min-height: 100svh; padding: 24px 20px min(22svh, 160px); gap: 15px;
+  color: #2b2430; background: #c8afad url("/story/closing/dawn-wide.webp") center / cover;
+}
+.dark .story-app .album-volume .thanks { color: #fff0da; background-image: url("/story/closing/blue-wide.webp"); }
+.story-app .album-volume .thanks::before { content: none; }
+.story-app .album-volume[data-volume-motion] .thanks { position: absolute; inset: 0; min-height: 0; background: transparent; visibility: hidden; }
+.story-app .album-volume[data-volume-motion] .thanks[data-album-shown] { visibility: visible; }
+.story-app .album-volume .thanks h2 { font: 500 clamp(2.35rem, 5vw, 5.1rem)/1.08 var(--display); letter-spacing: -.055em; }
+.story-app .album-volume .thanks p { font: italic 500 clamp(1rem, 1.5vw, 1.25rem)/1.45 var(--display); }
+.story-app .album-volume .thanks em { color: #632943; }
+.dark .story-app .album-volume .thanks em { color: #ffdbc0; }
+.story-app .album-volume .thanks img { width: clamp(66px, 7.1vw, 104px); height: auto; }
+.story-app .story-return-mist {
+  position: fixed; z-index: 65; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(ellipse at 63% 6%, #fff5dc, #eadcca 72%, #ddd0cd);
+}
+@media (max-aspect-ratio: 4/5) {
+  .story-app .album-volume .album-leaf { padding: 21px; }
+  .story-app .album-volume .memory-card-title { font-size: clamp(1.45rem, 6.4vw, 2.1rem); }
+  .story-app .album-volume .memory-card-summary, .story-app .album-volume .ending-copy p { font-size: max(15px, 4vw); -webkit-line-clamp: 3; }
+  .story-app .album-volume .ending { gap: 12px; }
+  .story-app .album-volume[data-volume-motion] .timeline-controls { bottom: max(47px, 6vh); }
+  .story-app .album-volume .thanks { background-image: url("/story/closing/dawn-portrait.webp"); }
+  .dark .story-app .album-volume .thanks { background-image: url("/story/closing/blue-portrait.webp"); }
+}
+
+.story-app .album-volume[data-volume-motion] .album-entrance { display: block; }
+.story-app .album-volume[data-volume-motion] .ending { padding: clamp(17px, 3.1vw, 48px); }
+.story-app[data-house-static] #timeline.album-volume .album-entrance { display: block; }
+.story-app .house-poster { transform-origin: top left; }
+
+.story-app .album-volume[data-volume-motion] .book-paper { z-index: 1; }
+
+.story-app .album-volume[data-volume-motion] .album-entrance[data-album-arrived] { visibility: hidden; }
+
+.story-app .album-volume [data-print-photo] img[data-album-failed] { color: var(--album-muted); }
+
+.story-app .album-volume .memory-card [data-print-photo]:has(.photo-placeholder) { display: none; }

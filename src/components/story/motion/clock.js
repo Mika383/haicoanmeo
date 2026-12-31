@@ -6,7 +6,7 @@ export function setupClockScene(root, ScrollTrigger, house) {
   let clockLength = 1;
   const trigger = ScrollTrigger.create({
     trigger: stage, pin: true, start: "top top",
-    end: () => { clockLength = Math.max(1000, innerHeight * 1.6); return `+=${clockLength + innerHeight}`; },
+    end: () => { clockLength = Math.max(1000, innerHeight * 2.5); return `+=${clockLength + innerHeight}`; },
     onUpdate: () => house.sync(),
     onRefresh(self) { house.measure({clockStart: self.start, clockEnd: self.start + clockLength, duskEnd: self.end + innerHeight, roomStart: self.end + innerHeight}); },
   });

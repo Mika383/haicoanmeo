@@ -1,3 +1,4 @@
+import type { AlbumCorners, AlbumPose, AlbumProjection } from "./album-camera";
 import type { PaperCorners, ScreenPoint } from "../letter-scene/projection";
 import type { rectangleOf } from "../night-room/camera";
 import type { coverClip } from "../closing-scene/cover-clip";
@@ -8,7 +9,7 @@ export type HouseAct = typeof acts[number];
 export type FutureHouseAct = HouseAct | "opening";
 export type HouseRequest = {
   act: HouseAct; progress: number; width: number; height: number;
-  dpr: number; dark: boolean; low: boolean;
+  dpr: number; dark: boolean; low: boolean; album?: AlbumPose; albumCover?: boolean; homepage?: boolean;
 };
 export type HouseStats = {
   programs: number; textures: number; geometries: number; lastPaintMs: number;
@@ -20,6 +21,7 @@ export type HousePaint = {
   pageBounds?: ReturnType<typeof rectangleOf>; clip?: ReturnType<typeof coverClip>;
   sky?: { family: "desk" | "travel" | "sky"; visible: boolean; dark: boolean;
     cleared: boolean; hasSky: boolean; rollOut: boolean; letterAirCover: number };
+  album?: AlbumProjection; printed?: boolean; coverLeaf?: AlbumCorners;
   stats: HouseStats;
 };
 export type HouseMessage =
@@ -28,7 +30,8 @@ export type HouseMessage =
   | { type: "prefer"; act: HouseAct }
   | { type: "priority"; scrolling: boolean; hidden: boolean }
   | { type: "logo"; url: string }
-  | { type: "print"; bitmap: ImageBitmap }
+  | { type: "print"; bitmap: ImageBitmap; key?: string }
+  | { type: "retainPrints"; keys: string[] }
   | { type: "dispose" };
 export type HouseReply =
   | { type: "paint"; paint: HousePaint }

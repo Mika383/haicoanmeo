@@ -1,0 +1,142 @@
+[data-dusk-stage] {
+  position: relative;
+  overflow: clip;
+  isolation: isolate;
+  background: #242a43;
+  --dusk-veil: 1;
+  --dusk-clock-out: 0;
+  --dusk-motif-out: 0;
+  --dusk-star-form: 0;
+  --dusk-glyph-out: 0;
+  --dusk-fallback-stars: 0;
+  --dusk-moon-rise: 0;
+  --dusk-poster: 0;
+  --dusk-moon-color: #fff0ce;
+}
+
+[data-dusk-stage] :is([data-dusk-surface], [data-dusk-veil], [data-dusk-clock], [data-dusk-glyphs], [data-dusk-poster]) {
+  position: absolute;
+  inset: 0;
+}
+
+[data-dusk-stage] [data-dusk-surface] { z-index: 1; }
+[data-dusk-stage] .night-room-canvas {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+}
+[data-dusk-stage][data-dusk-painted] .night-room-canvas { opacity: 1; }
+[data-dusk-stage] [data-dusk-poster] { opacity: var(--dusk-poster); }
+[data-dusk-stage] [data-dusk-poster] img { width: 100%; height: 100%; object-fit: cover; }
+[data-dusk-stage][data-dusk-painted] [data-dusk-poster] { visibility: hidden; }
+
+[data-dusk-stage] [data-dusk-veil] {
+  z-index: 2;
+  pointer-events: none;
+  opacity: var(--dusk-veil);
+  background: linear-gradient(180deg in oklab, var(--dusk-zenith, var(--blush)), var(--dusk-air, var(--blush)) 53%, var(--dusk-horizon, var(--blush)) 100%);
+}
+[data-dusk-veil]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  opacity: max(.004, calc(var(--dusk-motif-out) * .22));
+  background: url("./dusk-grain.webp");
+  will-change: opacity;
+}
+
+[data-dusk-veil]::after {
+  content: "";
+  position: absolute;
+  inset: 34% -6% 5%;
+  /* Keep both small bitmap layers eligible for raster before the first scroll. */
+  opacity: max(.004, var(--dusk-cloud, 0));
+  will-change: opacity, transform;
+  transform: translateX(var(--dusk-cloud-drift, 0px));
+  background: url("./dusk-cloud.webp") center / 100% 100% no-repeat;
+}
+
+.story-app [data-dusk-stage] [data-dusk-clock] {
+  z-index: 4;
+  background: transparent;
+  --motif-opacity: calc(.3 * (1 - var(--dusk-motif-out)));
+  --album-image-fade: 0s;
+  pointer-events: none;
+  padding-block: 18px;
+}
+[data-dusk-clock] .counter-inner {
+  opacity: calc(1 - var(--dusk-clock-out));
+  transform: translateY(calc(-54px * var(--dusk-clock-out)));
+}
+[data-dusk-glyphs] {
+  z-index: 3;
+  pointer-events: none;
+  opacity: calc(1 - var(--dusk-glyph-out));
+}
+[data-dusk-glyphs] i {
+  --form: clamp(0, calc(var(--dusk-star-form) * 1.26 - var(--mark-order) * .26), 1);
+  --spark: calc(4 * var(--form) * (1 - var(--form)));
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: var(--mark-size);
+  height: var(--mark-size);
+  translate: -50% -50%;
+  opacity: var(--dusk-glyph-in, 0);
+}
+[data-dusk-glyphs] i.dusk-fine-motif { opacity: calc(var(--dusk-glyph-in, 0) * .91); }
+[data-dusk-glyphs] i::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: color-mix(in oklab, var(--motif-ink), #ffdfa5 calc(var(--form) * 100%));
+  mask: url("/story/story-icons.webp") var(--mark-offset) / var(--mark-image-size) auto no-repeat;
+  scale: calc(1 - var(--form) * .81);
+  opacity: clamp(0, calc(.44 + .83 * var(--spark) - var(--form) * .48), 1);
+}
+[data-dusk-glyphs] i::after {
+  content: "";
+  position: absolute;
+  width: calc(var(--dusk-point) + 1.3px * var(--spark));
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #ffeccf;
+  box-shadow: 0 0 calc(1px + 5px * var(--spark)) #ffd9a97a;
+  opacity: clamp(0, calc((var(--form) - .31) * 2.3), 1);
+}
+[data-dusk-fallback-stars] b {
+  position: absolute;
+  width: var(--dusk-fallback-moon-size, 8vmin);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  left: var(--dusk-fallback-moon-x, 60%);
+  top: var(--dusk-fallback-moon-y, 26%);
+  translate: -50% calc(-50% + 60px * (1 - var(--dusk-moon-rise)));
+  background: var(--dusk-moon-color);
+  box-shadow: 0 0 95px 24px #bbd5ed65;
+  opacity: var(--dusk-moon-rise);
+}
+
+[data-dusk-fallback-stars] {
+  position: absolute;
+  inset: 0;
+  opacity: var(--dusk-fallback-stars);
+  pointer-events: none;
+  z-index: 3;
+}
+[data-dusk-stage][data-dusk-painted] [data-dusk-fallback-stars] { visibility: hidden; }
+[data-dusk-fallback-stars]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: radial-gradient(circle at 17% 28%, #fff0ce 0 1px, transparent 2px),
+    radial-gradient(circle at 35% 46%, #edf0fc 0 1px, transparent 2px),
+    radial-gradient(circle at 62% 15%, #edf0fc 0 1px, transparent 2px),
+    radial-gradient(circle at 83% 37%, #edf0fc 0 1px, transparent 2px);
+}
+@media (prefers-reduced-motion: reduce), (height < 590px) {
+  [data-dusk-stage] :is([data-dusk-surface], [data-dusk-veil], [data-dusk-glyphs], [data-dusk-fallback-stars], [data-dusk-poster]) { display: none; }
+  .story-app [data-dusk-stage] [data-dusk-clock] { background: var(--blush); --dusk-clock-out: 0; --dusk-motif-out: 0; }
+}

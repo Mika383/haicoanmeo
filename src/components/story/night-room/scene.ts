@@ -7,6 +7,7 @@ import { createRoom, deskLight, Model, shelfLight } from "./model";
 import { cameraFov, desk, nightRoomPose, rectangleOf, rightPageCorners } from "./camera";
 import { glowTexture, stampTexture } from "./textures";
 
+
 type Quality = "low" | "auto";
 
 export interface RoomSize {
@@ -18,6 +19,7 @@ export interface RoomSize {
 
 interface NightRoomOptions {
   size: RoomSize;
+  dusk?: boolean;
   signal: AbortSignal;
   yieldWork(): Promise<void>;
 }
@@ -196,7 +198,10 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     renderer.shadowMap.type = PCFShadowMap;
     renderer.shadowMap.autoUpdate = false;
 
-    const album = await createRoom(model, nextSlice);
+    const album = await createRoom(model, nextSlice, options.dusk);
+    const dusk = options.dusk && await (await import("./dusk-scene")).createDuskScene(model, album, camera, {
+      bounce, lamp, shelf, sofaBounce, glowMaterial,
+    }, nextSlice);
     await nextSlice();
     model.batch();
     shadows();
@@ -204,13 +209,20 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
 
     function draw(progress: number) {
       if (disposed || !renderer || context.isContextLost()) return;
-      updateCamera(camera, album, progress);
+      if (dusk && progress < 0) {
+        updateCamera(camera, album, 0);
+        dusk.render(progress);
+      } else {
+        if (dusk) dusk.restore();
+        updateCamera(camera, album, progress);
+      }
       renderer.render(scene, camera);
     }
 
     for (const texture of model.textures) {
       await nextSlice();
       renderer.initTexture(texture);
+      if (dusk) await finishGpuSlice();
     }
     await finishGpuSlice();
 
@@ -308,6 +320,13 @@ export async function createNightRoom(canvas: OffscreenCanvas, options: NightRoo
     await nextSlice();
     draw(1);
     await finishGpuSlice();
+    if (dusk) {
+      for (const progress of [-0.665, -0.56, -0.41, -0.21, -0.075]) {
+        await nextSlice();
+        draw(progress);
+        await finishGpuSlice();
+      }
+    }
 
     return {
       async warmFirstFrame() {

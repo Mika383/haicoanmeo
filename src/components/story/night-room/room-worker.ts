@@ -1,7 +1,7 @@
 import type { createNightRoom, RoomSize } from "./scene";
 
 type Incoming =
-  | { type: "start"; canvas: OffscreenCanvas; size: RoomSize; logo: string }
+  | { type: "start"; canvas: OffscreenCanvas; size: RoomSize; logo: string; dusk?: boolean }
   | { type: "frame"; progress: number; size: RoomSize; low: boolean }
   | { type: "priority"; scrolling: boolean; hidden: boolean }
   | { type: "logo"; logo: string };
@@ -88,6 +88,7 @@ async function start(message: Extract<Incoming, { type: "start" }>) {
   const { createNightRoom } = await import("./scene");
   scene = await createNightRoom(message.canvas, {
     size: message.size,
+    dusk: message.dusk,
     signal: scope.signal,
     async yieldWork() {
       await yieldTask();

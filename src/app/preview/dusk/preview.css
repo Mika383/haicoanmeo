@@ -1,0 +1,56 @@
+html:has(.dusk-preview) { scrollbar-width: none; }
+
+body:has(.dusk-preview) {
+  margin: 0;
+}
+body:has(.dusk-preview) :is(header, [data-site-header]):not(.dusk-preview *) { display: none; }
+
+.dusk-preview { font-size: 16px; }
+.dusk-preview.dark {
+  --foreground: #f9eaf0;
+  --muted-foreground: #e2bfce;
+  --primary: #f1a9c6;
+  --secondary: #482a3c;
+  --card: #39232f;
+  --background: #26151d;
+  --border: #704459;
+  --ring: #efadc8;
+}
+.dusk-preview:not(.dark) {
+  --foreground: #2f2028;
+  --muted-foreground: #684455;
+  --primary: #96345e;
+  --secondary: #ffdce8;
+  --card: #fff8fb;
+  --background: #fff4f8;
+  --border: #eac5d6;
+  --ring: #b2527f;
+}
+.dusk-preview .dusk-preview-story {
+  --story-motif: url("/story/story-icons.webp");
+  --album-motif-visibility: 1;
+}
+.dusk-scroll-track { height: calc(var(--dusk-total, 5.46) * 100svh); }
+.dusk-stage[data-dusk-stage] { position: sticky; top: 0; height: 100svh; }
+.dusk-preview .polaroid-image svg { display: block; width: 100%; height: auto; }
+.dusk-preview .dusk-theme-button {
+  position: fixed;
+  z-index: 8;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  right: max(10px, env(safe-area-inset-right));
+  padding: 3px 8px;
+  min-height: 28px;
+  border: 1px solid #fff3e647;
+  border-radius: 999px;
+  background: #261a22;
+  color: #fff3e8;
+  opacity: .64;
+  font: 500 11px/1.25 var(--ui);
+  transition: opacity 150ms ease-out;
+  cursor: pointer;
+}
+.dusk-preview .dusk-theme-button:is(:hover, :focus-visible) { opacity: 1; }
+@media (prefers-reduced-motion: reduce), (height < 590px) {
+  .dusk-scroll-track { height: auto; }
+  .dusk-stage[data-dusk-stage] { position: relative; min-height: 450px; }
+}

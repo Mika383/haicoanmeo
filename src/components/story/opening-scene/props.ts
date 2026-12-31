@@ -6,14 +6,15 @@ import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.j
 import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 import type { Model } from "../night-room/model";
 import { contactTexture, paint, randomSequence } from "../night-room/textures";
-import { bayDepth, clamp, tableHeight } from "./path";
+import { clamp, tableHeight } from "./path";
+import { candleJar, coffeeCup } from "./warm-drinks";
 
 type Flower = "rose" | "daisy" | "lavender";
 const wideLayout = [
-  [.68,-3.82,1.15], [1.08,-3.82,1.20], [.39,-3.74,1.05], [1.25,-3.57,1.00], [1.46,-3.83,1.10],
+  [.68,-4.16,1.15], [1.08,-4.16,1.20], [.32,-3.95,1.00], [.083,-3.91,1.00], [1.46,-4.17,1.10], [.65,-3.73,1.00],
 ] as const;
 const tallLayout = [
-  [.68,-3.84,1.00], [1.12,-3.84,1.00], [.70,-3.55,.90], [1.24,-3.55,.90], [1.44,-3.84,1.00],
+  [.645,-4.195,1.00], [1.12,-4.18,1.00], [.991,-3.706,.90], [1.163,-3.871,.90], [1.44,-4.18,1.00], [1.191,-3.650,.82],
 ] as const;
 
 function blade(isLeaf: boolean, seed: number) {
@@ -130,65 +131,25 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
   const dew = model.matte("#d8e2cb",{
     roughness:.26,transparent:true,opacity:.49,depthWrite:false,
   });
-  const cream = model.texture(paint(384,192,ctx=>{
+  const blend = model.texture(paint(256,160,ctx=>{
     const random=randomSequence(991);
-    const waves=Array.from({length:5},()=>random()*6.28);
-    const palette=[[55,37,26],[106,77,54],[180,142,106],[222,193,156],[230,201,166]];
-    const image=ctx.createImageData(384,192);
-    for(let y=0;y<192;y++) for(let x=0;x<384;x++) {
-      const u=x/384*Math.PI*2, v=y/191;
-      const drift=Math.sin(u*3+v*7+waves[0])*.076+Math.sin(u*5-v*10+waves[1])*.032;
-      const flow=Math.sin(u*2+v*6+waves[2])*.055;
-      const wet=clamp((v-.12+drift*Math.sin(Math.PI*v))/.88);
-      const marble=Math.exp(-((v-.57)**2)/.084)*Math.sin((v+flow)*32+2*Math.sin(u*4+v*9+waves[3]))*.059;
-      const tone=clamp(wet+marble)*4;
-      const at=Math.min(3,Math.floor(tone)), t=tone-at;
-      const pixel=(y*384+x)*4;
-      const grain=(random()-.5)*2.9;
-      for(let c=0;c<3;c++) image.data[pixel+c]=palette[at][c]*(1-t)+palette[at+1][c]*t+grain;
+    const palette=[[76,98,37],[103,125,56],[164,170,105],[227,219,177],[246,234,207]];
+    const image=ctx.createImageData(256,160);
+    for(let y=0;y<160;y++) for(let x=0;x<256;x++) {
+      const u=x/256*Math.PI*2, v=y/159;
+      const boundary=.47+.066*Math.sin(u*3+.4)+.039*Math.sin(u*7-1.8);
+      const cloud=.032*Math.sin(u*9+v*38+1.4*Math.cos(u*5-v*18));
+      const tide=clamp((v-boundary+cloud)/.27+.5);
+      const tone=tide*tide*(3-2*tide)*4;
+      const index=Math.min(3,Math.floor(tone)), fraction=tone-index;
+      const pixel=(y*256+x)*4, grain=(random()-.5)*4;
+      for(let c=0;c<3;c++) image.data[pixel+c]=palette[index][c]*(1-fraction)+palette[index+1][c]*fraction+grain;
       image.data[pixel+3]=255;
     }
     ctx.putImageData(image,0,0);
   }));
-  const coffee = model.matte("#fffaf0",{map:cream,roughness:.35});
-  const tea=new ShaderMaterial({
-    transparent:true,depthWrite:false,uniforms:{preDawn:night},
-    vertexShader:`
-      varying vec3 n;
-      varying vec3 eye;
-      varying vec2 drinkUv;
-      void main(){
-        vec4 p=modelViewMatrix*vec4(position,1.);
-        n=normalize(normalMatrix*normal);
-        eye=-p.xyz;
-        drinkUv=uv;
-        gl_Position=projectionMatrix*p;
-      }
-    `,
-    fragmentShader:`
-      uniform float preDawn;
-      varying vec3 n;
-      varying vec3 eye;
-      varying vec2 drinkUv;
-      void main(){
-        vec3 view=normalize(eye);
-        float middle=max(0.,dot(normalize(n),view));
-        float depth=length(eye);
-        vec3 olive=mix(vec3(.68,.48,.16),vec3(.42,.30,.12),preDawn);
-        vec3 pale=mix(vec3(.91,.74,.38),vec3(.62,.48,.25),preDawn);
-        vec3 color=mix(olive,pale,pow(1.-middle,1.6)*.64+drinkUv.y*.25);
-        float edge=smoothstep(.84,.99,drinkUv.y);
-        gl_FragColor=vec4(color,mix(.34,.51,middle)+.04*edge-min(.06,depth*.025));
-        #include <colorspace_fragment>
-      }
-    `,
-  });
-  model.materials.add(tea);
-  const coffeeTop = model.matte("#69513c",{roughness:.27});
-  const teaTop = model.matte("#cfb272",{
-    roughness:.26,opacity:.13,transparent:true,depthWrite:false,emissive:"#c8a655",emissiveIntensity:.20,
-  });
-  const straw = model.matte("#d3c3a2");
+  const matcha = model.matte("#fffaf0",{map:blend,roughness:.65,emissiveMap:blend,emissive:"#b5ba8a",emissiveIntensity:.38});
+  const matchaTop = model.matte("#687b34",{roughness:.52,emissive:"#526322",emissiveIntensity:.24});
   const iceGeo = new RoundedBoxGeometry(1, 1, 1, 1, 0.13);
   const contact = model.texture(contactTexture());
 
@@ -280,7 +241,7 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
     return group;
   }
 
-  function tumbler(group: Group, matcha: boolean) {
+  function tumbler(group: Group) {
     const shell=model.mesh(profile([[.078,.009],[.084,.015],[.091,.264],[.091,.274]]),glass,[0,0,0],group,false);
     shell.renderOrder=6;
     const foot=model.mesh(profile([[0,0],[.073,0],[.084,.005],[.084,.014],[.077,.017],[0,.017]]),
@@ -292,11 +253,11 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
     const volume=profile([[0,.024],[.078,.024],[.084,.213],[.082,.221],[0,.22]]);
     const {position,uv}=volume.attributes;
     for(let i=0;i<uv.count;i++) uv.setY(i,clamp((position.getY(i)-.024)/(.221-.024)));
-    const liquid=model.mesh(volume,matcha?tea:coffee,[0,0,0],group,false);
+    const liquid=model.mesh(volume,matcha,[0,0,0],group,false);
     liquid.renderOrder=2;
-    const surface=oval(group,[0,.218,0],[.083,.003,.083],matcha?teaTop:coffeeTop);
+    const surface=oval(group,[0,.218,0],[.083,.003,.083],matchaTop);
     surface.renderOrder=3;
-    const random=randomSequence(matcha?37:24);
+    const random=randomSequence(37);
     for(let i=0;i<5;i++) {
       const angle=i*2.399;
       const x=Math.cos(angle)*.043, z=Math.sin(angle)*.042;
@@ -317,10 +278,7 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
       const drop=oval(group,[Math.sin(angle)*radius,y,Math.cos(angle)*radius],[r,r*(1+random()*.53),r*.70],dew);
       drop.renderOrder=8;
     }
-    const tube=model.mesh(new CylinderGeometry(.0065,.0065,.30,12),straw,[.007,.239,-.027],group,false);
-    tube.rotation.z=-.105;
-    const opening=oval(group,[.023,.388,-.027],[.0039,.0009,.0039],soil);
-    opening.rotation.z=-.105;
+
   }
 
   const caustic=model.texture(paint(160,100,ctx=>{
@@ -341,11 +299,14 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
     ctx.ellipse(71,49,31,18,-.09,.16,4.4);
     ctx.stroke();
   }));
-  const items = (["rose", "daisy", "coffee", "matcha", "lavender"] as const).map((kind, index) => {
+  const items = (["rose", "daisy", "coffee", "matcha", "lavender", "candle"] as const).map((kind, index) => {
     const group=new Group();
-    const isGlass=kind==="coffee"||kind==="matcha";
-    const plant=isGlass?undefined:flowerPot(group,kind,176+index*491);
-    if(isGlass) tumbler(group,kind==="matcha");
+    group.name=kind;
+    const plant=kind==="rose"||kind==="daisy"||kind==="lavender"
+      ?flowerPot(group,kind,176+index*491):undefined;
+    if(plant) plant.name="foliage";
+    if(kind==="matcha") tumbler(group);
+    const effect=kind==="coffee"?coffeeCup(model,group):kind==="candle"?candleJar(model,group):undefined;
     compact(model,group,true);
     const shadow=model.flat("#fff",{map:contact,transparent:true,depthWrite:false});
     const footprint=model.panel([0,tableHeight+.002,0],1,1,shadow,root,false);
@@ -353,23 +314,23 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
     const cast=model.flat("#755243",{map:contact,transparent:true,depthWrite:false});
     const trail=model.panel([0,tableHeight+.003,0],1,1,cast,root,false);
     trail.rotation.set(-Math.PI/2,0,-.37);
-    const glint=isGlass?model.flat(kind==="matcha"?"#e7ce83":"#eec088",{
+    const glint=kind==="matcha"?model.flat("#e7ce83",{
       map:caustic,transparent:true,depthWrite:false,toneMapped:false,
     }):undefined;
     const reflection=glint?model.panel([0,tableHeight+.005,0],1,1,glint,root,false):undefined;
     reflection?.rotation.set(-Math.PI/2,0,-.49);
     root.add(group);
-    return { group,plant,footprint,trail,cast,reflection,glint };
+    return { group,plant,effect,footprint,trail,cast,reflection,glint };
   });
 
   return (mobile: boolean,dark: boolean,daylight: number,time: number,sway: number) => {
     night.value=Number(dark);
     const layout=mobile?tallLayout:wideLayout;
-    for(const [index,{group,plant,footprint,trail,cast,reflection,glint}] of items.entries()) {
-      const [x,depth,scale]=layout[index];
-      const z=depth-bayDepth;
+    for(const [index,{group,plant,effect,footprint,trail,cast,reflection,glint}] of items.entries()) {
+      const [x,z,scale]=layout[index];
       group.position.set(x,tableHeight,z);
       group.scale.setScalar(scale);
+      effect?.(time,dark,mobile);
       plant?.rotation.set(.023*sway*Math.sin(time*1.64+index),0,.031*sway*Math.sin(time*1.24+index*.6));
       footprint.position.set(x,tableHeight+.002,z);
       footprint.scale.set(.38*scale,.31*scale,1);

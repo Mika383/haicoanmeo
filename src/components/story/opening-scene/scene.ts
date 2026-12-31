@@ -78,18 +78,37 @@ function makeDrape(model: Model, parent: Group, x: number, side: number) {
 
 function makeWindow(model: Model, mount: Group) {
   const casing=new Group();
+  casing.name="casing";
   mount.add(casing);
   const wood=model.texture(woodTexture(false));
   const frame=model.matte("#896651",{map:wood,emissiveMap:wood,emissive:"#ad6d4a",emissiveIntensity:.48,bumpMap:wood,bumpScale:.008,roughness:.84});
   const trim=model.matte("#7d5542",{map:wood,emissiveMap:wood,emissive:"#bf805e",emissiveIntensity:.58,roughness:.86});
+  const jambWood=model.texture(paint(256,512,ctx=>{
+    const random=randomSequence(39);
+    ctx.fillStyle="#a77d63";
+    ctx.fillRect(0,0,256,512);
+    for(let i=0;i<540;i++){
+      const x=random()*256, bend=random()*2.2-1.1;
+      ctx.strokeStyle=i%3===0?"#efc59831":"#56362024";
+      ctx.lineWidth=.31+random()**2*1.37;
+      ctx.beginPath();
+      ctx.moveTo(x,-4);
+      ctx.bezierCurveTo(x+bend,124,x-bend,361,x+bend*.6,516);
+      ctx.stroke();
+    }
+  }));
+  const jamb=model.matte("#aa8b77",{
+    map:jambWood,bumpMap:jambWood,bumpScale:.0032,roughness:.83,
+    emissiveMap:jambWood,emissive:"#b48361",emissiveIntensity:.45,
+  });
   const metal=model.matte("#ab7b53",{roughness:.47,metalness:.32});
   const plaster=model.matte("#80584d",{map:model.texture(fiberTexture("plaster")),roughness:.99});
   const halfWidth=(shadeRight-shadeLeft)/2;
   const middle=(shadeLeft+shadeRight)/2;
   for(const side of [-1,1]) {
     const x=middle+side*(halfWidth+.05);
-    model.box([x,.37,shadeZ-.07],[.21,2.38,.27],frame,.019,casing,false);
-    model.box([x-side*.071,.37,shadeZ+.072],[.034,2.36,.060],trim,.008,casing,false);
+    model.box([x,.37,shadeZ-.07],[.21,2.38,.27],side<0?jamb:frame,.019,casing,false);
+    model.box([x-side*.071,.37,shadeZ+.072],[.034,2.36,.060],side<0?jamb:trim,.008,casing,false);
     if(side<0) model.box([x+side*1.26,.43,shadeZ-.17],[2.42,3.05,.24],plaster,.009,casing,false);
     makeDrape(model,casing,x+side*.16,side);
   }
@@ -201,7 +220,9 @@ function printBack(model: Model, mount: Group) {
       vertices.setXYZ(i,p.x,p.y,p.z-.007+vertices.getZ(i));
     }
     geometry.computeVertexNormals();
-    return model.mesh(geometry,material,[0,0,0],mount,false);
+    const paper=model.mesh(geometry,material,[0,0,0],mount,false);
+    paper.name="cover";
+    return paper;
   };
   const wide=make(false), tall=make(true);
   return (mobile: boolean,visible: boolean)=>{
@@ -284,6 +305,7 @@ export async function createOpeningScene(
   const brass=model.matte("#ab8055",{roughness:.47,metalness:.36});
   const lantern=makeLantern(model,mount,model.matte("#3b2b29"),brass,
     model.flat("#eacda5",{transparent:true,depthWrite:false,side:DoubleSide,opacity:.13}));
+  lantern.body.name="lantern";
   const shade=model.flat("#fff",{
     map:model.texture(contactTexture()),transparent:true,opacity:.80,depthWrite:false,
   });

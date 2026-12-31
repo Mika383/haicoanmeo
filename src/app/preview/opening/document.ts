@@ -41,7 +41,7 @@ export function previewDocument(url: URL) {
   <img class="os-mark" data-opening-mark src="/story/opening/mark.webp" alt="Hai Con Mèo · Hân và Hải" width="375" height="335">
   <div class="os-poster" aria-hidden="true"></div>
   <div class="os-pull" data-pull>
-    <a href="#welcome-title" role="button" class="os-button os-pull-button" data-pull-button>Kéo rèm lên <span aria-hidden="true">↑</span></a>
+    <a href="#welcome-title" role="button" draggable="false" class="os-button os-pull-button" data-pull-button>Kéo rèm lên <span aria-hidden="true">↑</span></a>
     <p>Nhấn hoặc cuộn xuống</p>
   </div>
   <section aria-labelledby="welcome-title" class="os-welcome" data-welcome>

@@ -80,8 +80,8 @@ export function pullAnchor(size: OpeningSize) {
 
 export function coverPlacement(mobile: boolean) {
   return mobile
-    ? { x:.97,z:-4.03,width:.30,height:.273,lean:.16,angle:-.20 }
-    : { x:.93,z:-3.96,width:.34,height:.310,lean:.23,angle:-.22 };
+    ? { x:.889,z:-3.989,width:.30,height:.273,lean:.16,angle:-.20 }
+    : { x:.93,z:-3.866,width:.34,height:.310,lean:.23,angle:-.22 };
 }
 
 export function coverPoint(mobile: boolean,u: number,v: number) {

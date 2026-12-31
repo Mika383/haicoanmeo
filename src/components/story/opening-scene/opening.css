@@ -15,7 +15,7 @@ html,body { margin:0; min-height:100%; overscroll-behavior-y:none; }
 .os {
   --sans:"Be Vietnam Pro",sans-serif;
   --ink:#341e26; --accent:#60263c;
-  --travel:2400px;
+  --travel:calc(max(1740px,212svh) + 145svh);
   color:var(--ink); color-scheme:light; background:#493125;
   font:400 15px/1.45 var(--sans);
   position:relative; min-height:calc(100svh + var(--travel));
@@ -213,3 +213,22 @@ html,body { margin:0; min-height:100%; overscroll-behavior-y:none; }
 @media (prefers-reduced-motion: reduce), (max-height:589px) {
   .os:not([data-mounted]) .os-stage { position:relative; }
 }
+
+.os-album[data-rest-hint] span { animation:os-album-nudge 550ms ease-in-out both; }
+@keyframes os-album-nudge {
+  0%,100% { transform:translateY(0); }
+  48% { transform:translateY(3px); }
+}
+.os:is([data-static],[data-render-failed]) .os-cover {
+  justify-self:start;
+  margin:0;
+}
+@media (min-width:700px) {
+  .os:is([data-static],[data-render-failed]) .os-cover { align-self:start; margin-top:1.5svh; width:min(100%,250px); }
+}
+@media (max-width:699px) and (orientation:portrait) {
+  .os:is([data-static],[data-render-failed]) .os-welcome { padding-top:9svh; gap:3svh; }
+  .os:is([data-static],[data-render-failed]) .os-cover { justify-self:center; width:min(38vw,155px); }
+}
+
+.os:is([data-static],[data-render-failed],[data-welcome-stop]) .os-copy :is(.os-byline,.os-album) { transition:none; }

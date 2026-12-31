@@ -4,10 +4,11 @@ import ts from "typescript";
 
 const story = "src/components/story/";
 const modules = new Map<string,string>([
-  ...["opening.css","preview.ts","html.ts","surface.ts","path.ts","renderer.worker.ts","scene.ts","forest.ts","props.ts","shade.ts","lantern.ts","handoff.ts"]
+  ...["opening.css","preview.ts","html.ts","surface.ts","path.ts","renderer.worker.ts","scene.ts","forest.ts","props.ts","shade.ts","lantern.ts","handoff.ts","warm-drinks.ts"]
     .map((name): [string,string] => ["opening/"+name,story+"opening-scene/"+name]),
   ...["model.ts","textures.ts","camera.js","dusk-forest.ts","dusk-path.js"]
     .map((name): [string,string] => ["night-room/"+name,story+"night-room/"+name]),
+  ["motion/rest-stops.ts",story+"motion/rest-stops.ts"],
   ["motion/welcome-words.js",story+"motion/welcome-words.js"],
   ["fonts.css","src/app/fonts.css"],
   ["lenis.mjs","node_modules/lenis/dist/lenis.mjs"],

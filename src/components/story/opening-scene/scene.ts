@@ -204,9 +204,9 @@ function printBack(model: Model, mount: Group) {
     return model.mesh(geometry,material,[0,0,0],mount,false);
   };
   const wide=make(false), tall=make(true);
-  return (mobile: boolean,progress: number)=>{
-    wide.visible=!mobile&&progress>.49;
-    tall.visible=mobile&&progress>.49;
+  return (mobile: boolean,visible: boolean)=>{
+    wide.visible=!mobile&&visible;
+    tall.visible=mobile&&visible;
   };
 }
 
@@ -268,6 +268,7 @@ export async function createOpeningScene(
   for(let i=-9;i<=9;i++) {
     model.box([i*.56,-1.09,-5.64],[i%4===0?.054:.032,.65,.068],railWood,.006,railing,false);
   }
+  model.box([0,-1.47,-4.9],[7.2,.08,1.5],railWood,.006,railing,false);
   compact(model,railing);
   await slice();
 
@@ -351,13 +352,13 @@ export async function createOpeningScene(
       updateShade(progress,theme,time,tug);
       updateTableLight(progress,dark,exit);
       props(mobile,dark,lift,time,smooth(.45,.63,progress)*(1-smooth(.79,.89,progress)));
-      updatePrint(mobile,poster?0:progress);
+      updatePrint(mobile,!poster);
       sky.map=forest[theme];
       const paper=coverPlacement(mobile);
       cast.position.set(paper.x,tableHeight+.004,paper.z-.035);
       cast.scale.set(paper.width*1.17,.18,1);
-      cast.visible=progress>.49;
-      lantern.body.position.set(mobile?.77:.27,tableHeight,mobile?-3.73:-4.39);
+      cast.visible=true;
+      lantern.body.position.set(mobile?.77:.15,tableHeight,mobile?-3.66:-4.18);
       lantern.body.scale.setScalar(mobile?1.09:1.07);
       lantern.body.visible=dark;
       lantern.light.intensity=dark&&exit<.8?.44:0;

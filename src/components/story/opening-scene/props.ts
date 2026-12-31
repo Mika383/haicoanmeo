@@ -10,10 +10,10 @@ import { bayDepth, clamp, tableHeight } from "./path";
 
 type Flower = "rose" | "daisy" | "lavender";
 const wideLayout = [
-  [.65,-3.98,1.39], [1.14,-3.99,1.60], [.415,-4.06,1.14], [1.34,-3.81,1.26], [1.46,-3.97,1.45],
+  [.68,-3.82,1.15], [1.08,-3.82,1.20], [.39,-3.74,1.05], [1.25,-3.57,1.00], [1.46,-3.83,1.10],
 ] as const;
 const tallLayout = [
-  [.66,-3.94,1.38], [1.19,-4,1.35], [.70,-3.79,1.13], [1.22,-3.73,1.08], [1.46,-4.02,1.25],
+  [.68,-3.84,1.00], [1.12,-3.84,1.00], [.70,-3.55,.90], [1.24,-3.55,.90], [1.44,-3.84,1.00],
 ] as const;
 
 function blade(isLeaf: boolean, seed: number) {
@@ -174,8 +174,8 @@ export function tableProps(model: Model, root: Group, clay: Material, soil: Mate
         vec3 view=normalize(eye);
         float middle=max(0.,dot(normalize(n),view));
         float depth=length(eye);
-        vec3 olive=mix(vec3(.38,.51,.075),vec3(.24,.31,.068),preDawn);
-        vec3 pale=mix(vec3(.74,.80,.22),vec3(.48,.46,.16),preDawn);
+        vec3 olive=mix(vec3(.68,.48,.16),vec3(.42,.30,.12),preDawn);
+        vec3 pale=mix(vec3(.91,.74,.38),vec3(.62,.48,.25),preDawn);
         vec3 color=mix(olive,pale,pow(1.-middle,1.6)*.64+drinkUv.y*.25);
         float edge=smoothstep(.84,.99,drinkUv.y);
         gl_FragColor=vec4(color,mix(.34,.51,middle)+.04*edge-min(.06,depth*.025));

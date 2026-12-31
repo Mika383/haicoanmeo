@@ -77,9 +77,10 @@ export function createOpeningHtml(root: HTMLElement, motion?: typeof gsap) {
       }
       copy.hidden=p<.47||p>=.895;
       if(!animator) title.style.visibility=count===words?"visible":"hidden";
-      const matrix=p>.49?openingCoverMatrix(p,size):null;
+      const matrix=openingCoverMatrix(p,size);
       const transform=matrix??openingCoverMatrix(.79,size);
       if(transform) cover.style.transform=`matrix3d(${transform.join(",")})`;
+      cover.style.filter=`brightness(${.62+.38*smooth(.065,.511,p)}) sepia(${.18*(1-smooth(.065,.511,p))})`;
       cover.toggleAttribute("data-paper-in-view",!!matrix);
       cover.setAttribute("aria-hidden",String(!matrix));
       section.inert=p<.51||p>=.895;
